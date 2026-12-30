@@ -116,11 +116,9 @@ n=int(6.5*F); q=np.arange(n)/F
 tr=fil(cafe(n),'bandpass',[28,240])*np.exp(-q*.75)*(1+.8*np.sin(2*np.pi*np.cumsum(2.2+1.5*cafe(n))/F))+.5*norm(fil(rn(n),'bandpass',[80,900]))*np.exp(-q*4.5)*.6
 guarda('trueno',np.tanh(norm(tr)*2.2)*np.minimum(q/.02,1)*np.interp(q,[0,5,6.5],[1,1,0]),.85)
 def golpe_madera(a,b,l): m=int(l*F);z=np.arange(m)/F; return np.sin(2*np.pi*a*z)*np.exp(-z*b)+.7*np.sin(2*np.pi*a*2.7*z)*np.exp(-z*b*1.6)+.5*fil(rn(m),'lowpass',1600)*np.exp(-z*b*3)
-y=golpe_madera(62,11,.9); pon(y,golpe_madera(140,30,.3)*.5,.07); guarda('portazo',sala(np.tanh(y*1.8),2.4,2600,.45),.95)
 def habla(txt,rit=1.08,asp=.10,cuarto=None):
     v=voz(txt); v=mundo(v,lambda x,f:190+(f-np.median(f[f>0]))*.8 if (f>0).any() else f,[(0,0.),(1,len(v)/F*rit)],1.02,asp); v=fil(v,'highpass',130)
     return sala(v,*cuarto) if cuarto else np.concatenate([v,np.zeros(int(.2*F))])
-guarda('mama_hola',habla('¿Hola? ¿Hay alguien?',1.1,.05,(1.8,3000,.35)),.75)
 # el radio cuando Luka lo toca: la senal casi entra y se vuelve a ir
 n=int(1.7*F); q=np.arange(n)/F; y=fil(rn(n),'bandpass',[500,3600])*np.interp(q,[0,.12,.3,1.1,1.25,1.7],[.5,.10,.03,.03,.5,.4])
 y+=np.sin(2*np.pi*np.cumsum(np.interp(q,[0,.35,1.7],[1900,620,900]))/F)*np.interp(q,[0,.05,.4,.6],[0,.10,.05,0])

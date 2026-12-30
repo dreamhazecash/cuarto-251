@@ -199,6 +199,12 @@ func _dibuja_nota() -> void:
 	var ancho := alto * 0.92
 	var o := Vector2((size.x - ancho) * 0.5, size.y * 0.03)
 	draw_texture_rect(nota, Rect2(o, Vector2(ancho, alto)), false, Color(0.80, 0.76, 0.68))
-	var paso := alto / (renglones.size() + 2.0)
+	# cada renglon: "numero|texto". Los que siguen de otro no traen numero y van mas juntos
+	var letra := int(alto * 0.076)
+	var tinta := Color(0.10, 0.07, 0.06, 0.92)
+	var y := alto * 0.165
 	for i in renglones.size():
-		draw_string(_letra_nota, o + Vector2(ancho * 0.10, paso * (i + 1.7)), renglones[i], HORIZONTAL_ALIGNMENT_LEFT, ancho * 0.84, 50, Color(0.10, 0.07, 0.06, 0.92))
+		var r: PackedStringArray = renglones[i].split("|")
+		draw_string(_letra_nota, o + Vector2(ancho * 0.10, y), r[0], HORIZONTAL_ALIGNMENT_LEFT, ancho * 0.14, letra, tinta)
+		draw_string(_letra_nota, o + Vector2(ancho * 0.24, y), r[1], HORIZONTAL_ALIGNMENT_LEFT, ancho * 0.74, letra, tinta)
+		y += alto * (0.123 if r[1].ends_with(".") or i + 1 == renglones.size() else 0.095)

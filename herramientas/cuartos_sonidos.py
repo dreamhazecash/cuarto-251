@@ -3,9 +3,7 @@ import os; T=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sonid
 exec('def cruje'+T.split('def cruje')[1].split('for s in(4.2')[0]); exec('def golpe_madera'+T.split('def golpe_madera')[1].split('\n')[0])
 rng=np.random.default_rng(60)
 def cl(f,d,a=1.): m=int(.12*F); z=np.arange(m)/F; return a*(fil(rn(m),'bandpass',[f*.6,f*1.6])*np.exp(-z*d)+.4*np.sin(2*np.pi*f*z)*np.exp(-z*d*.8))
-y=np.zeros(int(1.1*F)); pon(y,cl(1500,60,.6),0); pon(y,cl(900,45),.09); pon(y,golpe_madera(150,32,.3)*.35,.12); guarda('manija',sala(y,.7,3000,.25),.55)
 y=np.zeros(int(1.0*F)); [pon(y,cl(1100,50,a)+np.pad(golpe_madera(170,40,.1),(0,int(.12*F)-int(.1*F)))[:int(.12*F)]*.5,q) for q,a in((0,.8),(.11,1),(.30,.7),(.40,.9))]; guarda('cerrada',sala(y,.9,2800,.3),.7)
-y=golpe_madera(95,20,.6); pon(y,cl(1300,60,.5),.05); guarda('cierra',sala(y,1.2,2200,.35),.7)
 y=np.zeros(int(.75*F)); k=int(.5*F); pon(y,fil(rn(k),'bandpass',[180,1100])*np.sin(np.pi*np.linspace(0,1,k))**.6*.5,0); pon(y,norm(cruje(.45,240,420,90))*.25,.02); pon(y,golpe_madera(130,40,.2)*.7,.48); guarda('cajon',sala(y,.6,2600,.2),.6)
 k=int(.7*F); guarda('papel_suena',fil(rn(k)*np.abs(fil(rn(k),'lowpass',22))*8,'highpass',1700)*np.interp(np.linspace(0,1,k),[0,.1,.6,1],[0,1,.6,0]),.4)
 def agua(n):

@@ -1,7 +1,7 @@
-# Puertas que no abren (grabacion propia), voces provisionales del inicio, la cortina y el nino que corre.
+# Puertas que no abren (grabacion propia), voces provisionales del inicio y la cortina.
 import os; D_=os.path.dirname(os.path.abspath(__file__)); T=open(os.path.join(D_,'sonidos.py')).read(); exec(T.split('# ---- voces')[0])
 exec('def golpe_madera'+T.split('def golpe_madera')[1].split('\n')[0])
-exec('def habla'+T.split('def habla')[1].split("\nguarda('mama_hola'")[0])
+exec('def habla'+T.split('def habla')[1].split('\n# el radio cuando')[0])
 import scipy.io.wavfile as wv
 rng=np.random.default_rng(311)
 # --- la manija y los jalones: menos retumbo y un poco de pasillo
@@ -15,9 +15,7 @@ jalon('cerrada3',6.02,6.95,.74)
 jalon('cerrada4',7.38,8.10,.80)
 jalon('cerrada_sacude',2.92,4.02,.86,1.4)
 jalon('cerrada_fuerte',8.18,9.18,.95,1.6)
-q=orilla(k[int(1.18*F):int(1.34*F)],.002,.06); guarda('pestillo',sala(q/abs(q).max(),1.2,3200,.35),.45)
 # --- voces
-guarda('mama_correle',habla('¡Córrele! ¡No te separes de mí!',.90,.12,(1.0,3400,.14)),.85)
 m_=mundo(voz('¿Mami?'),lambda x,f:f*1.62,None,1.22,.18); guarda('luka_mami',sala(m_,1.5,3000,.34),.55)
 v=voz('Mamá.'); m_=mundo(v,lambda x,f:np.where(f>0,np.median(f[f>0])*1.52*(1.02-.10*x),0) if (f>0).any() else f,[(0,0.),(1,len(v)/F*.86)],1.22,.24); guarda('luka_mama',sala(m_,.8,2800,.16),.5)
 # --- respiracion desesperada y el aire que suelta despues
@@ -33,6 +31,3 @@ while s_<4.4:
         m=int(.09*F); z=np.arange(m)/F; f=rng.uniform(2400,4300); pon(y,(np.sin(2*np.pi*f*z)+.6*np.sin(2*np.pi*f*1.47*z)+.5*rn(m)*np.exp(-z*200))*np.exp(-z*rng.uniform(45,90))*rng.uniform(.15,.6),s_); s_+=rng.uniform(.03,.09)
     s_+=rng.uniform(.18,.42)
 n=len(y); y+=fil(rn(n),'bandpass',[900,3200])*.05*np.abs(fil(rn(n),'lowpass',5))*30*np.interp(np.arange(n)/F,[0,.2,4.2,4.8],[0,1,1,0]); guarda('cortina',sala(y,.9,4200,.28),.5)
-# --- pies descalzos corriendo (provisional)
-def pie(a): m=int(.13*F); z=np.arange(m)/F; return a*(np.sin(2*np.pi*rng.uniform(88,112)*z)*np.exp(-z*48)+.55*fil(rn(m),'bandpass',[250,1500])*np.exp(-z*75)*np.minimum(1,z/.0015))
-y=np.zeros(int(1.9*F)); [pon(y,pie(.75+.25*(i%2)+rng.uniform(-.1,.1)),.03+i*.158+rng.uniform(-.010,.010)) for i in range(9)]; guarda('corre_nino',sala(y,1.3,2200,.34),.8)

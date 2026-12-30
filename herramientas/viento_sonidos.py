@@ -1,5 +1,5 @@
 # El camino a la casa (viento y pasos en tierra), el radio que busca senal, puertas viejas y lo que se arrastra.
-# Todo sale de grabaciones propias (arte/originales/voces, no se suben a GitHub), menos el soplo del viento.
+# Todo sale de grabaciones propias (arte/originales/voces, no se suben a GitHub), menos el lamento del viento.
 import os; D_=os.path.dirname(os.path.abspath(__file__)); T=open(os.path.join(D_,'sonidos.py')).read(); exec(T.split('# ---- voces')[0])
 import scipy.io.wavfile as wv, scipy.signal as sg
 rng=np.random.default_rng(300)
@@ -17,8 +17,6 @@ q=lee_('radio_busca')[int(.50*F):int(14.88*F)]; q=fil(q,'highpass',120); q=orill
 r=fil(lee_('rechinido')[int(.26*F):int(2.92*F)],'highpass',110); r=orilla(r,.04,.12); r/=abs(r).max()
 k=fil(lee_('puerta_cerrada'),'highpass',95); k=orilla(k[int(1.18*F):int(1.34*F)],.002,.06); k/=abs(k).max()
 guarda('puerta_casa',sala(orilla(nv(r,.70),.12,.35),1.6,2600,.30),.80)               # pesada y lenta, casi 4 segundos
-y=np.zeros(int(1.0*F)); pon(y,k*.35,0); pon(y,orilla(nv(r[int(.25*F):int(1.25*F)],1.42),.03,.12),.06); guarda('puerta_ropero',sala(y,.6,4200,.20),.62)      # chica y aguda
-y=np.zeros(int(1.5*F)); q=orilla(nv(r[int(1.05*F):],1.30)[::-1],.08,.05); pon(y,q*.8,0); pon(y,k*.6,len(q)/F-.02); guarda('puerta_ropero2',sala(y,.6,3600,.20),.55)  # al cerrarse
 guarda('tabla',sala(orilla(fil(nv(r[int(1.3*F):int(2.1*F)],.62),'lowpass',1100),.06,.4),1.0,1500,.35),.5)       # una duela que cede
 # --- lo que se arrastra: la misma tierra raspando, mas lenta, en jalones
 g=np.concatenate([c[int(a*F):int(b*F)] for a,b in [(1.24,1.52),(1.90,2.10),(2.56,2.80),(3.20,3.42),(3.88,4.10),(4.58,4.82)]]); g=nv(g,.62)
@@ -36,8 +34,16 @@ import re
 V=open(os.path.join(D_,'voces.py')).read(); amb={'__file__':os.path.join(D_,'voces.py')}; exec(V.split("arma('mama_oscura'")[0],amb)
 L=26.0; C=1.5; n=int((L+C)*F); t=np.arange(n)/F
 def lento(ps,sem): q=np.random.default_rng(sem); return np.interp(t,np.linspace(0,L+C,ps),q.uniform(0,1,ps))
-raf=np.clip(.35+.65*np.sin(np.pi*(t%6.5)/6.5)**2*(.6+.4*lento(9,3)),0,1)
-b=sum(fil(rn(n),'bandpass',[a,a*2.1],1)*k_*(.4+.6*lento(12,i)) for i,(a,k_) in enumerate([(110,1.1),(260,.8),(560,.34),(1300,.045)]))
+# el soplo es de verdad: viento en unos arboles. Solo los pedazos sin golpecitos, encimados para que no se note que se repite
+x=fil(lee_('viento_arboles'),'highpass',190,3); limp=[x[int(a*F):int(b*F)] for a,b in((.3,5.2),(6.7,13.5))]
+q_=np.random.default_rng(5); b=np.zeros(n+4*F); p=0; k=0; cr=int(1.4*F)
+while p<n:
+    g_=limp[k%2]; d=min(int(q_.uniform(4.2,min(6.6,len(g_)/F))*F),len(g_)); j=q_.integers(0,len(g_)-d+1); w=g_[j:j+d].copy(); w/=rms(w)
+    w=w[::-1].copy() if k%4>1 else w; w[:cr]*=np.sin(np.linspace(0,np.pi/2,cr)); w[-cr:]*=np.cos(np.linspace(0,np.pi/2,cr)); b[p:p+d]+=w; p+=d-cr; k+=1
+b=b[:n]/rms(b[:n]); q_=np.random.default_rng(21); ts=[0.]
+while ts[-1]<L+C: ts.append(ts[-1]+q_.uniform(1.6,4.6))   # rafagas disparejas
+al=[q_.uniform(.0,.35) if j%2==0 else q_.uniform(.6,1.) for j in range(len(ts))]; from scipy.interpolate import PchipInterpolator
+raf=.28+.72*np.clip(PchipInterpolator(ts,al)(t),0,1); g_=fil(b,'lowpass',900); b=(g_+raf*(b-g_))*raf; b/=rms(b)   # al soplar fuerte se abre
 def gime(notas,q_,sem):
     # ruido muy angosto que se resbala de una nota a otra
     f=np.repeat(notas,int(6.5*F)); f=np.pad(f,(0,n-len(f)),mode='wrap').astype(float); f=sg.sosfiltfilt(sg.butter(1,.55,fs=F,output='sos'),np.pad(f,F,mode='edge'))[F:-F]
@@ -49,6 +55,5 @@ env_=np.clip(np.sin(np.pi*((t-.6)%6.5)/6.5),0,1)**1.6
 z=amb['capa'](amb['y'],1,1.10,1.7,1,True); z=amb['f'](z,800,5200); z/=rms(z); su=np.zeros(n)
 for s_,a,b_,k_ in((3.2,0.,3.6,.8),(10.4,3.6,7.4,1.),(18.6,7.2,11.6,.8)): q=orilla(z[int(a*F):int(b_*F)],.8,1.2); pon(su,q*k_,s_)
 se=su/rms(su); su=sg.fftconvolve(su,np.random.default_rng(8).normal(size=int(2.6*F))*np.exp(-6*np.arange(int(2.6*F))/(2.6*F)))[:n]; su=.75*se+su/rms(su); su/=rms(su)
-o=1.0*b/rms(b)*raf+.42*m*env_+.30*su
-print('susurro contra viento dB',round(20*np.log10(.30/rms(b/rms(b)*raf)),1)); guarda('viento',bucle(o,C),.60)
-guarda('viento_dentro',bucle(fil(fil(b/rms(b)*raf+.30*m*env_,'lowpass',520),'lowpass',700),C),.5)
+o=b+.30*m*env_+.22*su; guarda('viento',bucle(o,C),.60)
+guarda('viento_dentro',bucle(fil(fil(b+.24*m*env_,'lowpass',520),'lowpass',700),C),.5)

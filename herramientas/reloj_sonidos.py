@@ -1,4 +1,4 @@
-# Reloj viejo, rechinidos y toquidos. Los dos ultimos salen de grabaciones propias (arte/originales/voces).
+# Reloj viejo y toquidos. Los toquidos salen de grabaciones propias (arte/originales/voces).
 import os; D_=os.path.dirname(os.path.abspath(__file__)); T=open(os.path.join(D_,'sonidos.py')).read(); exec(T.split('# ---- voces')[0])
 exec('def golpe_madera'+T.split('def golpe_madera')[1].split('\n')[0])
 import scipy.io.wavfile as wv, scipy.signal as sg
@@ -16,12 +16,5 @@ y=np.zeros(int(5.0*F)); [pon(y,tic(1500 if k%2==0 else 1050,.9),4.5*(k/64)**.5) 
 # --- grabaciones
 def lee_(n): r,x=wv.read(D_+'/../arte/originales/voces/'+n+'.wav'); x=x/32768.; g=np.gcd(r,F); return sg.resample_poly(x,F//g,r//g)
 def orilla(x,a=.01,b=.03): x=x.copy(); i,j=int(a*F),int(b*F); x[:i]*=np.linspace(0,1,i); x[-j:]*=np.linspace(1,0,j); return x
-r=fil(lee_('rechinido')[int(.26*F):int(2.92*F)],'highpass',110); r=orilla(r,.04,.12); r/=abs(r).max()
-nv=lambda x,k: np.interp(np.arange(0,len(x),k),np.arange(len(x)),x)
-guarda('puerta1',sala(r,1.1,3600,.30),.62)
-guarda('puerta2',sala(orilla(nv(r,.66),.05,.2),1.8,2300,.42),.75)      # lenta y pesada
-guarda('puerta3',sala(orilla(nv(r[:int(1.35*F)],1.12),.02,.18),.8,4200,.25),.5)   # corta
-guarda('puerta4',sala(orilla(fil(nv(r,.88),'lowpass',1300),.2,.3),1.3,1500,.4),.34)   # casi no se oye
-guarda('puerta5',sala(orilla(nv(r,1.25)[::-1],.10,.03),1.0,3000,.3),.5)   # al cerrar
 k=fil(lee_('toquidos'),'highpass',60); e=[(.20,1.45),(3.42,4.20),(5.63,6.95)]
 for i,(a,b) in enumerate(e): q=orilla(k[int(a*F):int(b*F)],.002,.08); guarda(f'toca{i+1}',sala(q/abs(q).max(),1.3,2600,.32),.85)

@@ -24,7 +24,6 @@ var _choque_silla: CollisionShape3D
 var _choque_reloj: CollisionShape3D
 var _polvos: Array[Node3D] = []
 var silla_oficina: Node3D
-var _choque_oficina: StaticBody3D
 const CORTINA_CERRADA := 2.42
 var _t := 0.0
 var _vaiven := 0.0
@@ -313,14 +312,14 @@ func _oficina(n: Node3D) -> void:
 	# silla de oficina
 	silla_oficina = casa._aparte("SillaOficina", Vector3(-5.42, 0, -13.05), 0.9, casa._silla)
 	silla_oficina.reparent(n)
-	_choque_oficina = StaticBody3D.new()
+	var estorbo := StaticBody3D.new()
 	var fs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(0.38, 0.8, 0.38)
 	fs.shape = bs
-	_choque_oficina.add_child(fs)
-	_choque_oficina.position = Vector3(-5.42, 0.4, -13.05)
-	add_child(_choque_oficina)
+	estorbo.add_child(fs)
+	estorbo.position = Vector3(-5.42, 0.4, -13.05)
+	add_child(estorbo)
 	# librero
 	var l := Vector3(-3.1, 0, -13.72)
 	for x: float in [-0.75, 0.75]:
@@ -383,15 +382,6 @@ func hacer_llave(padre: Node3D) -> void:
 		d.material_override = casa.mats["laton"]
 		d.position = Vector3(0, -0.012, z)
 		padre.add_child(d)
-
-
-## Alguien estuvo escondido aqui y salio corriendo.
-func desorden() -> void:
-	silla_oficina.position = Vector3(-4.95, 0, -13.12)
-	silla_oficina.rotation.y = 2.5
-	_choque_oficina.position = Vector3(-4.95, 0.4, -13.12)
-	if not cajon_abierto[2]:
-		mover_cajon(2)
 
 
 func mover_cajon(i: int) -> void:

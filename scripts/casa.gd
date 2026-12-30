@@ -26,7 +26,8 @@ var entrada: Node3D
 var rendija: ShaderMaterial
 var huellas_llegan: Node3D
 var huellas_salen: Node3D
-var huellas_nino: Node3D
+var silla_250: Node3D       # bien acomodada, hasta que alguien la tira
+var _choque_silla: StaticBody3D
 var bulto: MeshInstance3D  # la cobija, cuando alguien lo tapo
 var _humo: ShaderMaterial
 var hoja_izq: Node3D
@@ -175,7 +176,7 @@ func _aparte(nombre: String, pos: Vector3, giro: float, armar: Callable) -> Node
 	return n
 
 
-func choque(c: Vector3, t: Vector3) -> void:
+func choque(c: Vector3, t: Vector3) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	var f := CollisionShape3D.new()
 	var s := BoxShape3D.new()
@@ -184,6 +185,7 @@ func choque(c: Vector3, t: Vector3) -> void:
 	b.add_child(f)
 	b.position = c
 	add_child(b)
+	return b
 
 
 func cilindro(padre: Node3D, material: String, pos: Vector3, radio_a: float, radio_b: float, alto: float, giro := Vector3.ZERO) -> MeshInstance3D:
@@ -301,6 +303,19 @@ func _escalera() -> void:
 		caja("madera", Vector3(0, h * 0.5, z), Vector3(1.98, h, 0.3))
 		caja("madera", Vector3(0, h - 0.015, z + 0.02), Vector3(1.98, 0.035, 0.34))
 	choque(Vector3(0, 1.5, -13.2), Vector3(2.0, 3.0, 0.9))
+	# tres numeros a mano en las orillas, apenas se ven. De abajo hacia arriba: II, V, I
+	for m: Array in [[1, "II", 0.70, 0.06], [3, "V", -0.69, -0.09], [5, "I", 0.66, 0.05]]:
+		var l := Label3D.new()
+		l.text = m[1]
+		l.font = load("res://arte/fuentes/PatrickHand-Regular.ttf")
+		l.font_size = 96
+		l.pixel_size = 0.0016
+		l.outline_size = 0
+		l.modulate = Color(0.02, 0.012, 0.01, 0.86)
+		l.shaded = true
+		l.position = Vector3(m[2], m[0] * 0.24 + 0.105, -12.9 - m[0] * 0.3 + 0.153)
+		l.rotation.z = m[3]
+		add_child(l)
 	for s: float in [-0.9, 0.9]:
 		caja("madera", Vector3(s, 0.6, -12.68), Vector3(0.13, 1.2, 0.13))
 		caja("madera", Vector3(s, 1.24, -12.68), Vector3(0.18, 0.08, 0.18))
@@ -698,10 +713,8 @@ func _cuarto_250() -> void:
 	caja("sabana", Vector3(1.95, 0.73, -11.95), Vector3(0.96, 0.07, 0.66))
 	caja("sabana", Vector3(1.95, 0.52, -11.62), Vector3(0.96, 0.42, 0.012))
 	choque(Vector3(1.95, 0.5, -11.95), Vector3(0.96, 1.0, 0.68))
-	var s := _aparte("Silla3", Vector3(3.2, 0, -8.6), deg_to_rad(20), _silla)
-	s.rotation.x = deg_to_rad(-90)
-	s.position.y = 0.21
-	choque(Vector3(3.2, 0.3, -8.45), Vector3(0.5, 0.6, 0.7))
+	silla_250 = _aparte("Silla3", Vector3(4.35, 0, -8.36), PI, _silla)
+	_choque_silla = choque(Vector3(4.35, 0.45, -8.36), Vector3(0.44, 0.9, 0.44))
 	_lamina("retrato3", Vector3(2.4, 1.75, -8.095), PI, Vector2(0.48, 0.64))
 
 
@@ -735,16 +748,16 @@ func _pasillo() -> void:
 	add_child(sombra)
 	_humo = ShaderMaterial.new()
 	_humo.shader = load("res://scripts/bulto.gdshader")
-	var bola := SphereMesh.new()
-	bola.radius = 1.0
-	bola.height = 2.0
-	bola.radial_segments = 40
-	bola.rings = 28
+	var bola := CapsuleMesh.new()
+	bola.radius = 0.5
+	bola.height = 3.6
+	bola.radial_segments = 48
+	bola.rings = 24
 	var monton := MeshInstance3D.new()
 	monton.mesh = bola
 	monton.material_override = _humo
-	monton.scale = Vector3(0.36, 0.78, 0.40)
-	monton.position.y = 0.62
+	monton.scale = Vector3(0.62, 1.0, 2.15)
+	monton.position.y = 1.42
 	monton.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	monton.extra_cull_margin = 1.0
 	sombra.add_child(monton)
@@ -817,15 +830,28 @@ func _huellas() -> void:
 	# estas aparecen despues: salen de ahi y se van al fondo
 	huellas_salen = _pisadas(_camino([Vector2(-0.90, -2.06), Vector2(-0.18, -2.75), Vector2(-0.10, -7.0), Vector2(0.10, -12.4)], 0.255, 0.46, 0.085))
 	huellas_salen.visible = false
-	# el otro nino: de la oficina al ropero
-	huellas_nino = _pisadas(_camino([Vector2(-1.55, -11.30), Vector2(-0.90, -11.25), Vector2(1.10, -10.24), Vector2(4.25, -10.20)], 0.165, 0.52, 0.045))
-	huellas_nino.visible = false
+
+
+## Queda tirada a medio cuarto.
+func tira_silla() -> void:
+	silla_250.position = Vector3(3.75, 0.21, -9.10)
+	silla_250.rotation = Vector3(deg_to_rad(-90), deg_to_rad(28), 0)
+	_choque_silla.position = Vector3(3.66, 0.15, -8.94)
+
+
+## Si nadie la ve, la puerta ya estaba asi. Sin ruido.
+func puerta_ya(k: String, abierta: bool) -> void:
+	var p: Dictionary = puertas[k]
+	p.abierta = abierta
+	p.nodo.rotation.y = deg_to_rad(PUERTAS[k][2 if abierta else 1])
+	ver_cuarto(k, abierta)
 
 
 ## Cruza el pasillo a jalones, al ritmo de lo que se oye arrastrar. Sin luz.
 func cruza_pasillo(desde: float, hasta: float, segundos: float) -> void:
 	const JALONES := [[0.1, 1.8, 0.26], [2.35, 4.45, 0.34], [5.05, 6.55, 0.22], [6.95, 8.25, 0.18]]
 	sombra.position = Vector3(-0.10, 0, desde)
+	_humo.set_shader_parameter("rumbo", signf(hasta - desde))
 	sombra_fuerza(1.0)
 	var t := 0.0
 	while t < segundos and sombra.visible:
