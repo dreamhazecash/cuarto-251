@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cuarto 251</title>
+<meta name="description" content="Juego de terror psicológico en primera persona para celular acostado. Un niño con linterna busca a su mamá en un pasillo oscuro, arregla un radio viejo y se esconde en un ropero. Prueba jugable de uno o dos minutos, en 3D, con colores cafés y mucha oscuridad.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{color:#d8cfb8;font:18px/1.5 Georgia,serif}
+#canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
+#carga{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#000;text-align:center;padding:24px}
+#carga p{margin:0}
+#riel{width:min(260px,60vw);height:3px;background:#2a231a}
+#barra{height:100%;width:0;background:#d8a55a}
+#gira{position:fixed;left:0;right:0;bottom:0;padding:14px;text-align:center;background:#1a120b;display:none}
+@media (orientation:portrait) and (pointer:coarse){#gira{display:block}}
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="carga"><p id="texto">Abriendo la casa…</p><div id="riel"><div id="barra"></div></div></div>
+<div id="gira">Voltea tu celular para jugar acostado</div>
+<script src="index.js"></script>
+<script>
+{
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":8327044,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const motor = new Engine(config);
+const $ = (i) => document.getElementById(i);
+const falla = (e) => { $('texto').textContent = 'No se pudo abrir: ' + (e && e.message || e); $('riel').hidden = true; };
+const falta = Engine.getMissingFeatures({ threads: false });
+if (falta.length) falla('este navegador no tiene ' + falta.join(', '));
+else motor.startGame({ onProgress: (a, t) => { if (t > 0) $('barra').style.width = Math.min(100, 100 * a / t) + '%'; } })
+  .then(() => $('carga').remove(), falla);
+}
+</script>
+</body>
+</html>
+

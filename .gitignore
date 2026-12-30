@@ -1,0 +1,8 @@
+.godot/
+web/
+__pycache__/
+*.zip
+# originales pesados (150 MB): se guardan aparte
+arte/originales/*
+!arte/originales/.gdignore
+!arte/originales/manos_base/

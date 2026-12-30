@@ -1,0 +1,38 @@
+config_version=5
+
+[application]
+
+config/name="Cuarto 251"
+config/version="0.8"
+run/main_scene="res://escenas/principal.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
+config/icon="res://icono.png"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=590
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[audio]
+
+buses/default_bus_layout=""
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/positional_shadow/atlas_size=2048
+lights_and_shadows/positional_shadow/atlas_size.mobile=2048
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
+textures/default_filters/anisotropic_filtering_level=2
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)

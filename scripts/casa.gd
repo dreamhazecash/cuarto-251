@@ -1,0 +1,785 @@
+class_name Casa
+extends Node3D
+## Construye el pasillo, los 3 cuartos y los muebles.
+## Medidas en metros. El pasillo va hacia -Z.
+
+const ALTO := 3.1
+const GRUESO := 0.16
+
+var mats := {}
+var _acum := {}
+
+# Cosas que se mueven o cambian durante el juego
+var silla: Node3D
+var cuadro_que_falta: Node3D
+var radio: Node3D
+var antena: Node3D
+var antena_puesta: Node3D
+var tocon: MeshInstance3D
+var foco_radio: OmniLight3D
+var sombra: Node3D
+var cuartos: Cuartos
+var oso: Node3D
+var puertas := {}
+var _choque_pared: CollisionShape3D
+var _humo: ShaderMaterial
+var hoja_izq: Node3D
+var hoja_der: Node3D
+var lampara: OmniLight3D
+var luz_puerta: OmniLight3D
+var puerta_251: Node3D
+var luz_251: OmniLight3D
+var brillo_251: MeshInstance3D
+var cuarto_251: Node3D
+var pared_251: Node3D
+var linterna_piso: Node3D
+var pantalla_tele: StandardMaterial3D
+
+
+func _ready() -> void:
+	_materiales()
+	_paredes()
+	_escalera()
+	_puertas()
+	_ventanas()
+	_cuarto_248()
+	_cuarto_249()
+	_cuarto_250()
+	_pasillo()
+	_soltar(self)
+	cuartos = Cuartos.new()
+	cuartos.casa = self
+	add_child(cuartos)
+
+
+# ---------------------------------------------------------------- materiales
+
+func _mat(nombre: String, metros: float, aspereza := 0.9, fuerza := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://arte/texturas/%s.png" % nombre)
+	if ResourceLoader.exists("res://arte/texturas/%s_n.png" % nombre):
+		m.normal_enabled = true
+		m.normal_texture = load("res://arte/texturas/%s_n.png" % nombre)
+		m.normal_scale = fuerza
+	m.roughness = aspereza
+	m.set_meta("metros", metros)
+	mats[nombre] = m
+	return m
+
+
+func _liso(nombre: String, color: Color, aspereza := 0.6, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = aspereza
+	m.metallic = metal
+	m.set_meta("metros", 1.0)
+	mats[nombre] = m
+	return m
+
+
+func _materiales() -> void:
+	_mat("papel", 1.6)
+	_mat("piso", 1.6, 0.62)
+	_mat("madera", 1.0, 0.55)
+	_mat("techo", 3.2)
+	_mat("cobija", 0.9)
+	_mat("tela", 0.4)
+	_mat("alfombra", 1.1)
+	_liso("laton", Color(0.55, 0.41, 0.20), 0.36, 0.35)
+	_liso("fierro", Color(0.07, 0.065, 0.06), 0.5, 0.6)
+	_liso("negro", Color(0.012, 0.011, 0.01), 0.9)
+	_liso("sabana", Color(0.42, 0.39, 0.33), 0.95)
+	_liso("baquelita", Color(0.16, 0.085, 0.045), 0.32)
+	_liso("oso", Color(0.24, 0.15, 0.085), 1.0)
+	var luna := _liso("luna", Color(0.0, 0.0, 0.0))
+	luna.emission_enabled = true
+	luna.emission = Color(0.13, 0.19, 0.27)
+	pantalla_tele = _liso("pantalla", Color(0.03, 0.035, 0.03), 0.12)
+	pantalla_tele.emission_enabled = true
+	pantalla_tele.emission = Color(0.6, 0.75, 0.8)
+	pantalla_tele.emission_energy_multiplier = 0.0
+
+
+# ---------------------------------------------------------------- cajas
+
+## Agrega una caja con textura en metros reales. Todo lo del mismo material se junta en una sola malla.
+func caja(material: String, c: Vector3, t: Vector3, base := Transform3D.IDENTITY) -> void:
+	if not _acum.has(material):
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_acum[material] = s
+	var st: SurfaceTool = _acum[material]
+	var esc: float = mats[material].get_meta("metros")
+	var veta := material == "madera"
+	for eje in 3:
+		for signo: float in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[eje] = signo
+			var ua := (eje + 1) % 3
+			var va := (eje + 2) % 3
+			if eje == 0 or (veta and t[ua] > t[va]):
+				var tmp := ua
+				ua = va
+				va = tmp
+			if eje == 0 and veta and t[ua] > t[va]:
+				var tmp2 := ua
+				ua = va
+				va = tmp2
+			if eje == 2 and not veta:
+				ua = 0
+				va = 1
+			var u := Vector3.ZERO
+			var v := Vector3.ZERO
+			u[ua] = 0.5 * t[ua]
+			v[va] = 0.5 * t[va]
+			var o := c + n * t[eje] * 0.5
+			var p := [o - u - v, o + u - v, o + u + v, o - u + v]
+			var orden := [0, 1, 2, 0, 2, 3]
+			if u.cross(v).dot(n) > 0.0:
+				orden = [0, 2, 1, 0, 3, 2]
+			for i: int in orden:
+				var q: Vector3 = p[i]
+				st.set_normal((base.basis * n).normalized())
+				st.set_uv(Vector2(q[ua], -q[va]) / esc + (Vector2(c.x + c.y, c.z) * 0.37 if veta else Vector2.ZERO))
+				st.add_vertex(base * q)
+
+
+## Termina las cajas pendientes y las cuelga de un nodo.
+func _soltar(padre: Node3D) -> void:
+	for k: String in _acum:
+		var st: SurfaceTool = _acum[k]
+		st.generate_tangents()
+		var mi := MeshInstance3D.new()
+		mi.name = k
+		mi.mesh = st.commit()
+		mi.material_override = mats[k]
+		padre.add_child(mi)
+	_acum.clear()
+
+
+## Guarda aparte las cajas de un objeto que se mueve solo.
+func _aparte(nombre: String, pos: Vector3, giro: float, armar: Callable) -> Node3D:
+	var antes := _acum
+	_acum = {}
+	var n := Node3D.new()
+	n.name = nombre
+	add_child(n)
+	n.position = pos
+	n.rotation.y = giro
+	armar.call()
+	_soltar(n)
+	_acum = antes
+	return n
+
+
+func choque(c: Vector3, t: Vector3) -> void:
+	var b := StaticBody3D.new()
+	var f := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = t
+	f.shape = s
+	b.add_child(f)
+	b.position = c
+	add_child(b)
+
+
+func cilindro(padre: Node3D, material: String, pos: Vector3, radio_a: float, radio_b: float, alto: float, giro := Vector3.ZERO) -> MeshInstance3D:
+	var m := CylinderMesh.new()
+	m.top_radius = radio_b
+	m.bottom_radius = radio_a
+	m.height = alto
+	m.radial_segments = 20
+	m.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mats[material]
+	mi.position = pos
+	mi.rotation = giro
+	padre.add_child(mi)
+	return mi
+
+
+func modelo(padre: Node3D, archivo: String, material: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = load("res://arte/modelos/%s.obj" % archivo)
+	mi.material_override = material
+	padre.add_child(mi)
+	return mi
+
+
+func _omni(pos: Vector3, color: Color, energia: float, alcance: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = color
+	l.light_energy = energia
+	l.omni_range = alcance
+	add_child(l)
+	return l
+
+
+# ---------------------------------------------------------------- casa
+
+## Muro recto. huecos: [centro, ancho, alto] medidos sobre el eje del muro.
+func muro(eje_z: bool, fijo: float, desde: float, hasta: float, huecos := []) -> void:
+	var a := minf(desde, hasta)
+	var fin := maxf(desde, hasta)
+	huecos.sort_custom(func(x, y): return x[0] < y[0])
+	for h: Array in huecos:
+		_tramo(eje_z, fijo, a, h[0] - h[1] * 0.5, 0.0)
+		_tramo(eje_z, fijo, h[0] - h[1] * 0.5, h[0] + h[1] * 0.5, h[2])
+		_marco(eje_z, fijo, h[0], h[1], h[2])
+		a = h[0] + h[1] * 0.5
+	_tramo(eje_z, fijo, a, fin, 0.0)
+
+
+func _tramo(eje_z: bool, fijo: float, a: float, b: float, piso_y: float) -> void:
+	var l := b - a
+	if l < 0.01:
+		return
+	var m := (a + b) * 0.5
+	var pon := func(mat: String, y0: float, y1: float, g: float) -> void:
+		var c := Vector3(fijo, (y0 + y1) * 0.5, m) if eje_z else Vector3(m, (y0 + y1) * 0.5, fijo)
+		var t := Vector3(g, y1 - y0, l) if eje_z else Vector3(l, y1 - y0, g)
+		caja(mat, c, t)
+	pon.call("papel", maxf(piso_y, 0.0), ALTO, GRUESO)
+	pon.call("madera", ALTO - 0.11, ALTO, GRUESO + 0.09)
+	if piso_y == 0.0:
+		pon.call("madera", 0.0, 0.17, GRUESO + 0.05)
+		pon.call("madera", 0.17, 0.80, GRUESO + 0.02)
+		pon.call("madera", 0.80, 0.86, GRUESO + 0.07)
+		var n := int(l / 0.42)
+		for i in n:
+			var q := a + (i + 0.5) * l / n
+			var c2 := Vector3(fijo, 0.485, q) if eje_z else Vector3(q, 0.485, fijo)
+			var t2 := Vector3(GRUESO + 0.045, 0.63, 0.055) if eje_z else Vector3(0.055, 0.63, GRUESO + 0.045)
+			caja("madera", c2, t2)
+		var cc := Vector3(fijo, ALTO * 0.5, m) if eje_z else Vector3(m, ALTO * 0.5, fijo)
+		choque(cc, Vector3(GRUESO, ALTO, l) if eje_z else Vector3(l, ALTO, GRUESO))
+
+
+func _marco(eje_z: bool, fijo: float, c: float, w: float, h: float) -> void:
+	var g := GRUESO + 0.09
+	for s: float in [-1.0, 1.0]:
+		var q := c + s * (w * 0.5 + 0.02)
+		caja("madera", Vector3(fijo, h * 0.5, q) if eje_z else Vector3(q, h * 0.5, fijo), Vector3(g, h, 0.12) if eje_z else Vector3(0.12, h, g))
+	caja("madera", Vector3(fijo, h + 0.05, c) if eje_z else Vector3(c, h + 0.05, fijo), Vector3(g + 0.03, 0.15, w + 0.24) if eje_z else Vector3(w + 0.24, 0.15, g + 0.03))
+
+
+func _paredes() -> void:
+	caja("piso", Vector3(-0.2, -0.05, -8.0), Vector3(12.0, 0.1, 19.0))
+	caja("techo", Vector3(-0.2, ALTO + 0.05, -8.0), Vector3(12.0, 0.1, 19.0))
+	choque(Vector3(-0.2, -0.25, -8.0), Vector3(12.0, 0.5, 19.0))
+	muro(true, 1.08, 1.0, -17.0, [[-3.2, 1.0, 2.15], [-6.4, 1.0, 2.15], [-10.2, 1.0, 2.15]])
+	muro(true, -1.08, 1.0, -17.0, [[-7.5, 1.0, 2.15], [-2.0, 1.0, 2.15], [-11.3, 1.0, 2.15]])
+	muro(false, 1.08, -1.0, 1.0)
+	muro(false, -17.0, -1.0, 1.0)
+	muro(false, -1.0, 1.16, 5.4)
+	muro(false, -5.6, 1.16, 5.4)
+	muro(true, 5.48, -1.0, -5.6)
+	muro(false, -8.0, 1.16, 5.4)
+	muro(false, -12.4, 1.16, 5.4)
+	muro(true, 5.48, -8.0, -12.4)
+	muro(false, -5.0, -5.8, -1.16)
+	muro(false, -10.0, -5.8, -1.16)
+	muro(true, -5.88, -5.0, -10.0)
+	# bano, oficina y el cuarto vacio
+	muro(true, 5.48, -5.6, -8.0)
+	muro(false, -14.0, -5.8, -1.16)
+	muro(true, -5.88, -10.0, -14.0)
+	muro(false, 0.0, -5.8, -1.16)
+	muro(true, -5.88, 0.0, -5.0)
+
+
+## Una escalera que sube y topa con el techo.
+func _escalera() -> void:
+	for i in 12:
+		var h := (i + 1) * 0.24
+		var z := -12.9 - i * 0.3
+		caja("madera", Vector3(0, h * 0.5, z), Vector3(1.98, h, 0.3))
+		caja("madera", Vector3(0, h - 0.015, z + 0.02), Vector3(1.98, 0.035, 0.34))
+	choque(Vector3(0, 1.5, -13.2), Vector3(2.0, 3.0, 0.9))
+	for s: float in [-0.9, 0.9]:
+		caja("madera", Vector3(s, 0.6, -12.68), Vector3(0.13, 1.2, 0.13))
+		caja("madera", Vector3(s, 1.24, -12.68), Vector3(0.18, 0.08, 0.18))
+
+
+func _hoja(numero: String) -> void:
+	caja("madera", Vector3(0.49, 1.06, 0), Vector3(0.96, 2.10, 0.045))
+	for y: float in [0.52, 1.52]:
+		for x: float in [0.27, 0.71]:
+			caja("madera", Vector3(x, y, 0), Vector3(0.33, 0.78, 0.075))
+			caja("madera", Vector3(x, y, 0), Vector3(0.25, 0.70, 0.100))
+	caja("laton", Vector3(0.90, 1.0, 0), Vector3(0.05, 0.17, 0.056))
+	caja("laton", Vector3(0.49, 1.99, 0), Vector3(0.17, 0.085, 0.056))
+	caja("laton", Vector3(0.88, 1.03, 0), Vector3(0.045, 0.045, 0.15))
+	_numero_pendiente = numero
+
+
+var _numero_pendiente := ""
+
+
+func puerta(pos: Vector3, giro: float, numero: String) -> Node3D:
+	var n := _aparte("Puerta" + numero, pos, giro, _hoja.bind(numero))
+	# el choque va pegado a la hoja: si la puerta gira, el choque gira con ella
+	var b := StaticBody3D.new()
+	var f := CollisionShape3D.new()
+	var caja_f := BoxShape3D.new()
+	caja_f.size = Vector3(0.96, 2.1, 0.07)
+	f.shape = caja_f
+	b.add_child(f)
+	b.position = Vector3(0.49, 1.05, 0)
+	n.add_child(b)
+	n.set_meta("choque", f)
+	for s: float in [1.0, -1.0]:
+		var l := Label3D.new()
+		l.text = _numero_pendiente
+		l.font_size = 40
+		l.pixel_size = 0.0014
+		l.outline_size = 0
+		l.modulate = Color(0.03, 0.02, 0.01)
+		l.shaded = true
+		l.position = Vector3(0.49, 1.99, 0.030 * s)
+		l.rotation.y = 0.0 if s > 0 else PI
+		n.add_child(l)
+	return n
+
+
+## nombre: [bisagra, giro cerrada, giro abierta, numero]
+const PUERTAS := {
+	"248": [Vector3(1.17, 0, -2.72), 90.0, -8.0],
+	"249": [Vector3(-1.17, 0, -8.0), -90.0, -188.0],
+	"250": [Vector3(1.17, 0, -9.72), 90.0, -12.0],
+	"247": [Vector3(1.17, 0, -5.92), 90.0, -4.0],
+	"245": [Vector3(-1.17, 0, -10.82), 90.0, 174.0],
+	"246": [Vector3(-0.975, 0, -2.49), -90.0, 84.0],
+}
+
+
+func _puertas() -> void:
+	puerta(Vector3(-0.49, 0, 0.97), 0, "")  # por aqui entraron; ya no abre
+	for k: String in PUERTAS:
+		var d: Array = PUERTAS[k]
+		var n := puerta(d[0], deg_to_rad(d[1]), "251" if k == "246" else k)
+		puertas[k] = {"nodo": n, "abierta": false, "mueve": false}
+	puerta_251 = puertas["246"].nodo
+	_cuarto_251()
+
+
+## Abre o cierra. Mientras gira no estorba, para no empujar a Luka.
+func mover_puerta(k: String, abrir: bool, s := 1.1) -> void:
+	var p: Dictionary = puertas[k]
+	if p.mueve or p.abierta == abrir:
+		return
+	p.mueve = true
+	p.abierta = abrir
+	ver_cuarto(k, true)
+	var f: CollisionShape3D = p.nodo.get_meta("choque")
+	f.set_deferred("disabled", true)
+	var t := create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(p.nodo, "rotation:y", deg_to_rad(PUERTAS[k][2 if abrir else 1]), s)
+	await t.finished
+	p.mueve = false
+
+
+func manija(k: String) -> Vector3:
+	return puertas[k].nodo.to_global(Vector3(0.88, 1.03, 0))
+
+
+func ver_cuarto(k: String, si: bool) -> void:
+	if k == "247":
+		cuartos.bano.visible = si
+	elif k == "245":
+		cuartos.oficina.visible = si
+	elif k == "246":
+		cuartos.vacio.visible = si
+
+
+## Con la llave, detras de la puerta ya no hay pared.
+func quitar_pared() -> void:
+	pared_251.visible = false
+	_choque_pared.set_deferred("disabled", true)
+
+
+## Se abre el techo arriba de la escalera que no llevaba a nada.
+func abrir_techo() -> void:
+	var antes := _acum
+	_acum = {}
+	caja("negro", Vector3(0, 3.092, -15.7), Vector3(1.60, 0.02, 1.9))
+	for s: float in [-1.0, 1.0]:
+		caja("madera", Vector3(s * 0.83, 3.07, -15.7), Vector3(0.10, 0.08, 2.05))
+		caja("madera", Vector3(0, 3.07, -15.7 + s * 0.98), Vector3(1.75, 0.08, 0.10))
+	var n := Node3D.new()
+	add_child(n)
+	_soltar(n)
+	_acum = antes
+
+
+## El cuarto 251 existe solo mientras ella entra. Despues hay pared.
+func _cuarto_251() -> void:
+	pared_251 = _aparte("Pared251", Vector3.ZERO, 0.0, func() -> void:
+		caja("papel", Vector3(-1.07, 1.5, -2.0), Vector3(0.10, 1.32, 1.0))
+		caja("madera", Vector3(-1.07, 0.42, -2.0), Vector3(0.12, 0.84, 1.0))
+		caja("madera", Vector3(-1.07, 0.09, -2.0), Vector3(0.15, 0.17, 1.0))
+		caja("madera", Vector3(-1.07, 0.83, -2.0), Vector3(0.17, 0.06, 1.0)))
+	var b := StaticBody3D.new()
+	var f := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = Vector3(0.12, 2.2, 1.0)
+	f.shape = s
+	b.add_child(f)
+	b.position = Vector3(-1.08, 1.1, -2.0)
+	_choque_pared = f
+	add_child(b)
+	cuarto_251 = _aparte("Cuarto251", Vector3.ZERO, 0.0, func() -> void:
+		caja("papel", Vector3(-2.5, 1.55, -0.45), Vector3(2.8, 3.1, 0.1))
+		caja("papel", Vector3(-2.5, 1.55, -3.55), Vector3(2.8, 3.1, 0.1))
+		caja("madera", Vector3(-2.5, 0.42, -0.51), Vector3(2.8, 0.84, 0.05))
+		caja("madera", Vector3(-2.5, 0.42, -3.49), Vector3(2.8, 0.60, 0.05))
+		caja("papel", Vector3(-3.85, 1.55, -2.0), Vector3(0.1, 3.1, 3.1))
+		for x: float in [-0.62, 0.0, 0.62]:
+			caja("madera", Vector3(-2.55 + x, 1.62, -3.42), Vector3(0.09 if x != 0.0 else 0.045, 1.85, 0.08))
+		for y: float in [0.72, 1.45, 2.52]:
+			caja("madera", Vector3(-2.55, y, -3.42), Vector3(1.33, 0.09 if y != 1.45 else 0.045, 0.08)))
+	var q := QuadMesh.new()
+	q.size = Vector2(1.15, 1.75)
+	brillo_251 = MeshInstance3D.new()
+	brillo_251.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/resplandor.gdshader")
+	brillo_251.material_override = m
+	brillo_251.position = Vector3(-2.55, 1.62, -3.44)
+	cuarto_251.add_child(brillo_251)
+	cuarto_251.visible = false
+	luz_251 = _omni(Vector3(-2.5, 1.75, -3.15), Color(1.0, 0.80, 0.54), 0.0, 7.0)
+	luz_251.shadow_enabled = true
+
+
+func brillo(f: float) -> void:
+	luz_251.light_energy = 3.0 * f
+	luz_251.visible = f > 0.01
+	cuarto_251.visible = f > 0.01
+	pared_251.visible = f <= 0.01
+	brillo_251.material_override.set_shader_parameter("fuerza", f)
+
+
+func armar_linterna(padre: Node3D) -> StandardMaterial3D:
+	var g := Vector3(-PI / 2, 0, 0)
+	cilindro(padre, "fierro", Vector3(0, 0, -0.005), 0.0148, 0.0148, 0.135, g)
+	cilindro(padre, "laton", Vector3(0, 0, -0.078), 0.0150, 0.0235, 0.022, g)
+	cilindro(padre, "laton", Vector3(0, 0, -0.102), 0.0245, 0.0245, 0.028, g)
+	cilindro(padre, "laton", Vector3(0, 0, 0.066), 0.0162, 0.0162, 0.012, g)
+	var l := cilindro(padre, "sabana", Vector3(0, 0, -0.1165), 0.0205, 0.0205, 0.002, g)
+	var lente := StandardMaterial3D.new()
+	lente.albedo_color = Color(0.2, 0.2, 0.18)
+	lente.emission_enabled = true
+	lente.emission = Color(1.0, 0.86, 0.6)
+	l.material_override = lente
+	return lente
+
+
+## Alguien dejo una linterna tirada en el pasillo.
+func _linterna_piso() -> void:
+	linterna_piso = Node3D.new()
+	add_child(linterna_piso)
+	linterna_piso.position = Vector3(0.30, 0.036, -4.15)
+	linterna_piso.rotation = Vector3(0.05, 0.62, 0)
+	linterna_piso.scale = Vector3.ONE * 1.25
+	var lente := armar_linterna(linterna_piso)
+	lente.emission_energy_multiplier = 0.0
+	var l := SpotLight3D.new()
+	l.name = "Luz"
+	l.light_color = Color(1.0, 0.86, 0.64)
+	l.light_energy = 0.0
+	l.spot_range = 7.0
+	l.spot_angle = 34.0
+	l.spot_attenuation = 0.8
+	l.position = Vector3(0, 0.03, -0.12)
+	linterna_piso.add_child(l)
+	linterna_piso.set_meta("lente", lente)
+
+
+func prende_piso(f: float) -> void:
+	linterna_piso.get_node("Luz").light_energy = 5.0 * f
+	linterna_piso.get_meta("lente").emission_energy_multiplier = 2.2 * f
+
+
+func numero_puerta(p: Node3D, n: String) -> void:
+	for h in p.get_children():
+		if h is Label3D:
+			h.text = n
+
+
+func _ventana(c: Vector3, dir: float) -> void:
+	# dir: hacia donde mira el cuarto en z
+	caja("luna", c, Vector3(1.0, 1.35, 0.02))
+	for s: float in [-0.54, 0.54]:
+		caja("madera", c + Vector3(s, 0, 0.02 * dir), Vector3(0.12, 1.6, 0.08))
+		caja("madera", c + Vector3(0, s * 1.38, 0.02 * dir), Vector3(1.24, 0.12, 0.09))
+	caja("madera", c + Vector3(0, 0, 0.02 * dir), Vector3(0.05, 1.4, 0.05))
+	var i := 0
+	for y: float in [-0.42, -0.02, 0.36]:
+		var b := Transform3D(Basis(Vector3(0, 0, 1), [0.09, -0.13, 0.05][i]), c + Vector3([0.05, -0.04, 0.02][i], y, 0.065 * dir))
+		caja("madera", Vector3.ZERO, Vector3(1.3, 0.17, 0.025), b)
+		i += 1
+
+
+func _ventanas() -> void:
+	_ventana(Vector3(3.4, 1.65, -5.51), 1)
+	_omni(Vector3(3.4, 1.7, -4.7), Color(0.45, 0.62, 0.9), 0.22, 4.2)
+	_ventana(Vector3(-3.6, 1.65, -9.91), 1)
+	_omni(Vector3(-3.6, 1.7, -9.0), Color(0.45, 0.62, 0.9), 0.20, 4.2)
+	_ventana(Vector3(3.3, 1.65, -12.31), 1)
+	_omni(Vector3(3.3, 1.7, -11.4), Color(0.45, 0.62, 0.9), 0.26, 4.2)
+
+
+## Cuarto de Luka: cama, oso, dibujo y la antena.
+func _cuarto_248() -> void:
+	var z := -3.35
+	caja("madera", Vector3(4.35, 0.30, z), Vector3(1.9, 0.12, 1.0))
+	caja("madera", Vector3(5.33, 0.62, z), Vector3(0.07, 1.24, 1.1))
+	caja("madera", Vector3(3.40, 0.27, z), Vector3(0.07, 0.54, 1.1))
+	for s: float in [-0.52, 0.52]:
+		caja("madera", Vector3(5.33, 0.68, z + s), Vector3(0.09, 1.36, 0.09))
+		caja("madera", Vector3(3.40, 0.32, z + s), Vector3(0.09, 0.64, 0.09))
+	caja("sabana", Vector3(4.37, 0.44, z), Vector3(1.84, 0.17, 0.94))
+	caja("cobija", Vector3(4.10, 0.47, z), Vector3(1.28, 0.16, 1.02))
+	caja("cobija", Vector3(4.70, 0.56, z), Vector3(0.20, 0.05, 1.03))
+	var alm := SphereMesh.new()
+	alm.radius = 0.5
+	alm.height = 1.0
+	var a := MeshInstance3D.new()
+	a.mesh = alm
+	a.material_override = mats["sabana"]
+	a.scale = Vector3(0.40, 0.17, 0.66)
+	a.position = Vector3(5.05, 0.58, z)
+	add_child(a)
+	choque(Vector3(4.37, 0.4, z), Vector3(2.0, 0.8, 1.1))
+	oso = Node3D.new()
+	add_child(oso)
+	oso.position = Vector3(4.86, 0.56, z + 0.24)
+	oso.rotation = Vector3(-0.15, -PI / 2 + 0.3, 0)
+	modelo(oso, "oso", mats["oso"])
+	for s: float in [-0.024, 0.024]:
+		var ojo := MeshInstance3D.new()
+		var e := SphereMesh.new()
+		e.radius = 0.008
+		e.height = 0.016
+		ojo.mesh = e
+		ojo.material_override = _liso("ojo", Color(0.01, 0.01, 0.01), 0.1)
+		ojo.position = Vector3(s, 0.252, 0.063)
+		oso.add_child(ojo)
+	_lamina("dibujo", Vector3(5.385, 1.62, z + 0.1), -PI / 2, Vector2(0.56, 0.42), false)
+	# buro con lampara muerta
+	caja("madera", Vector3(5.12, 0.28, z - 0.86), Vector3(0.42, 0.56, 0.42))
+	caja("madera", Vector3(5.10, 0.575, z - 0.86), Vector3(0.50, 0.035, 0.48))
+	caja("laton", Vector3(4.90, 0.36, z - 0.86), Vector3(0.03, 0.03, 0.03))
+	choque(Vector3(5.12, 0.4, z - 0.86), Vector3(0.5, 0.8, 0.5))
+	cilindro(self, "laton", Vector3(5.12, 0.70, z - 0.86), 0.055, 0.018, 0.22)
+	cilindro(self, "sabana", Vector3(5.12, 0.90, z - 0.86), 0.15, 0.09, 0.20)
+	# baul
+	caja("madera", Vector3(2.2, 0.22, -5.2), Vector3(0.95, 0.44, 0.5))
+	caja("madera", Vector3(2.2, 0.47, -5.2), Vector3(1.0, 0.06, 0.55))
+	for s: float in [-0.3, 0.3]:
+		caja("fierro", Vector3(2.2 + s, 0.25, -5.2), Vector3(0.05, 0.51, 0.565))
+	choque(Vector3(2.2, 0.4, -5.2), Vector3(1.0, 0.8, 0.55))
+	# antena sobre la cama
+	antena = Node3D.new()
+	antena.name = "Antena"
+	add_child(antena)
+	varilla(antena)
+	antena.position = Vector3(3.78, 0.575, z + 0.12)
+	antena.rotation = Vector3(0, 0.7, 0)
+
+
+## Antena telescopica acostada sobre el eje Z.
+func varilla(padre: Node3D) -> void:
+	var g := Vector3(-PI / 2, 0, 0)
+	cilindro(padre, "laton", Vector3(0, 0, 0.055), 0.0062, 0.0062, 0.05, g)
+	cilindro(padre, "laton", Vector3(0, 0, -0.03), 0.0046, 0.0046, 0.14, g)
+	cilindro(padre, "laton", Vector3(0, 0, -0.16), 0.0034, 0.0034, 0.14, g)
+	cilindro(padre, "laton", Vector3(0, 0, -0.29), 0.0022, 0.0022, 0.14, g)
+	cilindro(padre, "laton", Vector3(0, 0, -0.366), 0.0052, 0.0052, 0.012, g)
+
+
+func _lamina(archivo: String, pos: Vector3, giro: float, tam: Vector2, marco := true) -> Node3D:
+	var n := _aparte("Cuadro_" + archivo, pos, giro, func() -> void:
+		if marco:
+			for s: float in [-1.0, 1.0]:
+				caja("madera", Vector3(s * (tam.x * 0.5 + 0.03), 0, 0.01), Vector3(0.075, tam.y + 0.13, 0.05))
+				caja("madera", Vector3(0, s * (tam.y * 0.5 + 0.03), 0.01), Vector3(tam.x + 0.13, 0.075, 0.05)))
+	var q := QuadMesh.new()
+	q.size = tam
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://arte/texturas/%s.png" % archivo)
+	m.roughness = 0.5 if marco else 0.95
+	if marco:
+		m.albedo_color = Color(1.7, 1.6, 1.5)
+	mi.material_override = m
+	mi.position.z = 0.012
+	n.add_child(mi)
+	return n
+
+
+func _silla() -> void:
+	caja("madera", Vector3(0, 0.45, 0), Vector3(0.40, 0.04, 0.40))
+	for x: float in [-0.17, 0.17]:
+		for z: float in [-0.17, 0.17]:
+			caja("madera", Vector3(x, 0.215, z), Vector3(0.04, 0.43, 0.04))
+		caja("madera", Vector3(x, 0.72, -0.18), Vector3(0.04, 0.54, 0.035))
+	for y: float in [0.62, 0.78, 0.94]:
+		caja("madera", Vector3(0, y, -0.18), Vector3(0.34, 0.075, 0.02))
+	caja("madera", Vector3(0, 0.2, 0.17), Vector3(0.32, 0.03, 0.03))
+
+
+## Cuarto del radio y la tele vieja.
+func _cuarto_249() -> void:
+	caja("madera", Vector3(-5.40, 0.70, -7.5), Vector3(0.62, 0.05, 1.3))
+	caja("madera", Vector3(-5.42, 0.61, -7.5), Vector3(0.52, 0.13, 1.16))
+	for x: float in [-5.64, -5.18]:
+		for z: float in [-8.05, -6.95]:
+			caja("madera", Vector3(x, 0.34, z), Vector3(0.06, 0.68, 0.06))
+	choque(Vector3(-5.42, 0.5, -7.5), Vector3(0.66, 1.0, 1.32))
+	radio = _aparte("Radio", Vector3(-5.42, 0.725, -7.5), PI / 2, func() -> void:
+		caja("baquelita", Vector3(0, 0.15, 0), Vector3(0.46, 0.27, 0.20))
+		caja("baquelita", Vector3(0, 0.295, 0), Vector3(0.40, 0.03, 0.17))
+		caja("baquelita", Vector3(0, 0.012, 0), Vector3(0.49, 0.024, 0.22))
+		caja("tela", Vector3(-0.095, 0.165, 0.101), Vector3(0.21, 0.19, 0.006))
+		for i in 6:
+			caja("baquelita", Vector3(-0.18 + i * 0.034, 0.165, 0.105), Vector3(0.007, 0.19, 0.010))
+		caja("laton", Vector3(0.125, 0.205, 0.100), Vector3(0.17, 0.10, 0.008))
+		caja("laton", Vector3(0.17, 0.31, -0.05), Vector3(0.035, 0.02, 0.035)))
+	for x: float in [0.075, 0.175]:
+		cilindro(radio, "negro", Vector3(x, 0.085, 0.115), 0.024, 0.020, 0.03, Vector3(PI / 2, 0, 0))
+	var caratula := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.15, 0.08)
+	caratula.mesh = q
+	caratula.position = Vector3(0.125, 0.205, 0.1055)
+	var mc := StandardMaterial3D.new()
+	mc.albedo_color = Color(0.20, 0.15, 0.08)
+	mc.emission_enabled = true
+	mc.emission = Color(1.0, 0.55, 0.16)
+	mc.emission_energy_multiplier = 0.0
+	caratula.material_override = mc
+	caratula.name = "Caratula"
+	radio.add_child(caratula)
+	var aguja := MeshInstance3D.new()
+	var qa := QuadMesh.new()
+	qa.size = Vector2(0.003, 0.07)
+	aguja.mesh = qa
+	aguja.material_override = _liso("aguja", Color(0.35, 0.03, 0.02))
+	aguja.position = Vector3(0.10, 0.205, 0.107)
+	aguja.name = "Aguja"
+	radio.add_child(aguja)
+	antena_puesta = Node3D.new()
+	radio.add_child(antena_puesta)
+	varilla(antena_puesta)
+	antena_puesta.position = Vector3(0.17, 0.39, -0.05)
+	antena_puesta.rotation = Vector3(PI / 2, 0, 0)
+	antena_puesta.visible = false
+	# el pedacito roto de donde iba la antena
+	tocon = cilindro(radio, "laton", Vector3(0.176, 0.338, -0.05), 0.0065, 0.0050, 0.060, Vector3(0, 0, -0.45))
+	foco_radio = _omni(Vector3(-5.0, 1.0, -7.62), Color(1.0, 0.56, 0.2), 0.0, 3.6)
+	# tele
+	var tele := _aparte("Tele", Vector3(-5.25, 0, -9.42), deg_to_rad(48), func() -> void:
+		caja("madera", Vector3(0, 0.22, 0), Vector3(0.62, 0.44, 0.44))
+		caja("madera", Vector3(0, 0.70, 0), Vector3(0.66, 0.50, 0.44))
+		caja("negro", Vector3(-0.07, 0.71, 0.215), Vector3(0.47, 0.41, 0.02))
+		caja("pantalla", Vector3(-0.07, 0.71, 0.222), Vector3(0.42, 0.35, 0.02))
+		caja("laton", Vector3(0.245, 0.62, 0.222), Vector3(0.10, 0.16, 0.01)))
+	for y: float in [0.76, 0.85]:
+		cilindro(tele, "negro", Vector3(0.245, y, 0.235), 0.026, 0.022, 0.03, Vector3(PI / 2, 0, 0))
+	choque(Vector3(-5.25, 0.5, -9.42), Vector3(0.8, 1.0, 0.8))
+	var s1 := _aparte("Silla2", Vector3(-4.7, 0, -8.55), deg_to_rad(-150), _silla)
+	s1.name = "SillaRadio"
+	choque(Vector3(-4.7, 0.4, -8.55), Vector3(0.4, 0.8, 0.4))
+	_lamina("retrato2", Vector3(-3.5, 1.75, -5.095), PI, Vector2(0.54, 0.72))
+	_lamina("retrato1", Vector3(-5.785, 1.85, -6.3), PI / 2, Vector2(0.42, 0.56))
+	caja("alfombra", Vector3(-3.6, 0.004, -7.5), Vector3(1.5, 0.010, 2.2))
+
+
+## Cuarto del ropero.
+func _cuarto_250() -> void:
+	var c := Vector3(4.98, 0, -10.2)
+	caja("madera", c + Vector3(0.36, 1.08, 0), Vector3(0.04, 2.1, 1.36))
+	for s: float in [-0.68, 0.68]:
+		caja("madera", c + Vector3(0, 1.08, s), Vector3(0.76, 2.1, 0.045))
+	caja("madera", c + Vector3(0, 0.05, 0), Vector3(0.80, 0.10, 1.44))
+	caja("madera", c + Vector3(0, 2.13, 0), Vector3(0.88, 0.09, 1.52))
+	caja("madera", c + Vector3(-0.02, 2.22, 0), Vector3(0.78, 0.10, 1.20))
+	choque(c + Vector3(0, 1.1, 0), Vector3(0.80, 2.2, 1.44))
+	var hoja := func(s: float) -> Callable:
+		return func() -> void:
+			caja("madera", Vector3(0, 1.09, s * 0.325), Vector3(0.035, 1.97, 0.645))
+			for y: float in [0.60, 1.58]:
+				caja("madera", Vector3(0, y, s * 0.325), Vector3(0.05, 0.82, 0.47))
+			caja("laton", Vector3(-0.035, 1.05, s * 0.60), Vector3(0.05, 0.10, 0.025))
+	hoja_izq = _aparte("HojaIzq", c + Vector3(-0.385, 0, -0.66), 0.0, hoja.call(1.0))
+	hoja_der = _aparte("HojaDer", c + Vector3(-0.385, 0, 0.66), 0.0, hoja.call(-1.0))
+	hoja_izq.rotation.y = deg_to_rad(-62)
+	hoja_der.rotation.y = deg_to_rad(18)
+	# bultos tapados con sabanas
+	caja("madera", Vector3(1.95, 0.35, -11.95), Vector3(0.9, 0.7, 0.6))
+	caja("sabana", Vector3(1.95, 0.73, -11.95), Vector3(0.96, 0.07, 0.66))
+	caja("sabana", Vector3(1.95, 0.52, -11.62), Vector3(0.96, 0.42, 0.012))
+	choque(Vector3(1.95, 0.5, -11.95), Vector3(0.96, 1.0, 0.68))
+	var s := _aparte("Silla3", Vector3(3.2, 0, -8.6), deg_to_rad(20), _silla)
+	s.rotation.x = deg_to_rad(-90)
+	s.position.y = 0.21
+	choque(Vector3(3.2, 0.3, -8.45), Vector3(0.5, 0.6, 0.7))
+	_lamina("retrato3", Vector3(2.4, 1.75, -8.095), PI, Vector2(0.48, 0.64))
+	luz_puerta = _omni(Vector3(0.2, 1.9, -10.2), Color(1.0, 0.62, 0.3), 0.0, 5.0)
+
+
+func _pasillo() -> void:
+	# la alfombra gira para correr a lo largo
+	caja("alfombra", Vector3(0, 0.004, -6.05), Vector3(1.1, 0.012, 13.2))
+	silla = _aparte("Silla", Vector3(0.70, 0, -4.75), -PI / 2, _silla)
+	_lamina("retrato1", Vector3(-0.985, 1.72, -4.4), PI / 2, Vector2(0.46, 0.61))
+	cuadro_que_falta = _lamina("retrato2", Vector3(-0.985, 1.72, -5.5), PI / 2, Vector2(0.46, 0.61))
+	_lamina("retrato3", Vector3(0.985, 1.72, -8.4), -PI / 2, Vector2(0.46, 0.61))
+	_lamina("retrato3", Vector3(-0.985, 1.72, -9.6), PI / 2, Vector2(0.46, 0.61))
+	_linterna_piso()
+	# lamparita de pared, la unica que sirve
+	cilindro(self, "laton", Vector3(0.93, 1.90, -1.0), 0.03, 0.05, 0.10)
+	caja("laton", Vector3(0.96, 1.86, -1.0), Vector3(0.09, 0.14, 0.09))
+	var pan := cilindro(self, "sabana", Vector3(0.90, 2.02, -1.0), 0.095, 0.06, 0.15)
+	var mp := StandardMaterial3D.new()
+	mp.albedo_color = Color(0.4, 0.3, 0.2)
+	mp.emission_enabled = true
+	mp.emission = Color(1.0, 0.50, 0.18)
+	mp.emission_energy_multiplier = 0.7
+	pan.material_override = mp
+	pan.name = "Pantalla"
+	lampara = _omni(Vector3(0.70, 2.0, -1.0), Color(1.0, 0.58, 0.26), 0.75, 5.0)
+	lampara.set_meta("pantalla", mp)
+	# una sombra con forma de alguien. Nunca se ve bien.
+	sombra = Node3D.new()
+	add_child(sombra)
+	_humo = ShaderMaterial.new()
+	_humo.shader = load("res://scripts/humo.gdshader")
+	modelo(sombra, "mama_cuerpo", _humo)
+	modelo(sombra, "mama_brazo", _humo).position = Vector3(-0.172, 1.305, 0.005)
+	var b := modelo(sombra, "mama_brazo", _humo)
+	b.position = Vector3(0.135, 1.305, 0.005)
+	for x: float in [-0.075, 0.075]:
+		modelo(sombra, "mama_pierna", _humo).position = Vector3(x, 0.888, 0.01)
+	sombra.visible = false
+
+
+func sombra_fuerza(f: float) -> void:
+	sombra.visible = f > 0.0
+	_humo.set_shader_parameter("fuerza", f)
+
+
+func radio_prendido(f: float) -> void:
+	foco_radio.light_energy = 0.75 * f
+	var m: StandardMaterial3D = radio.get_node("Caratula").material_override
+	m.emission_energy_multiplier = 1.6 * f
+
+
+func lampara_fuerza(f: float) -> void:
+	lampara.light_energy = 0.75 * f
+	lampara.get_meta("pantalla").emission_energy_multiplier = 0.7 * f

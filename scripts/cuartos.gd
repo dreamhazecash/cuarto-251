@@ -1,0 +1,444 @@
+class_name Cuartos
+extends Node3D
+## Bano de los 60 (247), oficina (245) y el cuarto de la mecedora (246).
+
+var casa: Casa
+var bano: Node3D
+var oficina: Node3D
+var vacio: Node3D
+var cajones: Array[Node3D] = []
+var cajon_abierto: Array[bool] = []
+var llave: Node3D
+var nota: Node3D
+var mecedora: Node3D
+var figura: Node3D
+var espejo: Node3D
+var vidrios: Node3D
+var sangre: Node3D
+var chorro: Node3D
+var luz_ventana: OmniLight3D
+var _choque_silla: CollisionShape3D
+var _t := 0.0
+var _vaiven := 0.0
+const ESPEJO := Vector3(2.95, 1.50, -7.80)
+const SILLA := Vector3(-3.45, 0, -2.25)
+
+
+func _ready() -> void:
+	casa._mat("azulejo", 0.6, 0.34).albedo_color = Color(0.66, 0.62, 0.56)
+	casa._mat("mosaico", 0.8, 0.45).albedo_color = Color(0.72, 0.68, 0.60)
+	casa._mat("esmalte", 1.0, 0.22)
+	casa._liso("cromo", Color(0.42, 0.42, 0.40), 0.28, 0.45)
+	casa._liso("papelito", Color(0.55, 0.49, 0.36), 0.95)
+	casa._liso("libro1", Color(0.16, 0.05, 0.04), 0.8)
+	casa._liso("libro2", Color(0.05, 0.09, 0.07), 0.8)
+	casa._liso("libro3", Color(0.15, 0.11, 0.06), 0.8)
+	bano = _cuarto(_bano)
+	oficina = _cuarto(_oficina)
+	vacio = _cuarto(_vacio)
+
+
+## Cada cuarto cuelga de su nodo: con la puerta cerrada no se dibuja.
+func _cuarto(armar: Callable) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var antes := casa._acum
+	casa._acum = {}
+	armar.call(n)
+	casa._soltar(n)
+	casa._acum = antes
+	return n
+
+
+func _omni(padre: Node3D, pos: Vector3, c: Color, e: float, r: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = c
+	l.light_energy = e
+	l.omni_range = r
+	padre.add_child(l)
+	return l
+
+
+# ---------------------------------------------------------------- bano
+
+func _bano(n: Node3D) -> void:
+	casa.caja("mosaico", Vector3(3.28, 0.006, -6.80), Vector3(4.2, 0.012, 2.16))
+	for d: Array in [[Vector3(3.28, 0.70, -5.74), Vector3(4.2, 1.40, 0.02)], [Vector3(3.28, 0.70, -7.86), Vector3(4.2, 1.40, 0.02)], [Vector3(5.36, 0.70, -6.80), Vector3(0.02, 1.40, 2.16)], [Vector3(1.215, 0.70, -7.42), Vector3(0.02, 1.40, 0.90)]]:
+		casa.caja("azulejo", d[0], d[1])
+		casa.caja("techo", d[0] + Vector3(0, 1.55, 0), Vector3(d[1].x, 1.70, d[1].z))
+		casa.caja("negro", d[0] + Vector3(0, 0.71, 0), Vector3(d[1].x + 0.012, 0.05, d[1].z + 0.012))
+	casa.choque(Vector3(4.96, 0.4, -6.80), Vector3(0.80, 0.8, 1.9))
+	casa.choque(Vector3(2.95, 0.5, -7.62), Vector3(0.55, 1.0, 0.42))
+	casa.choque(Vector3(4.02, 0.4, -7.50), Vector3(0.42, 0.8, 0.62))
+	var rosa: StandardMaterial3D = casa.mats["esmalte"].duplicate()
+	rosa.albedo_color = Color(0.50, 0.35, 0.31)
+	rosa.uv1_triplanar = true
+	rosa.uv1_scale = Vector3.ONE * 0.9
+	casa.modelo(n, "tina", rosa).position = Vector3(4.96, 0, -6.80)
+	casa.modelo(n, "lavabo", rosa).position = Vector3(2.95, 0, -7.62)
+	casa.modelo(n, "inodoro", rosa).position = Vector3(4.02, 0, -7.50)
+	# llaves y regadera
+	for x: float in [-0.16, 0.16]:
+		casa.cilindro(n, "cromo", Vector3(2.95 + x, 0.97, -7.79), 0.028, 0.022, 0.06)
+	casa.cilindro(n, "cromo", Vector3(2.95, 1.00, -7.79), 0.014, 0.014, 0.10)
+	casa.cilindro(n, "cromo", Vector3(2.95, 1.045, -7.73), 0.012, 0.012, 0.13, Vector3(PI / 2, 0, 0))
+	for x: float in [-0.13, 0.13]:
+		casa.cilindro(n, "cromo", Vector3(4.96 + x, 0.98, -7.81), 0.034, 0.030, 0.07, Vector3(PI / 2, 0, 0))
+	casa.cilindro(n, "cromo", Vector3(4.96, 1.45, -7.83), 0.011, 0.011, 1.0)
+	casa.cilindro(n, "cromo", Vector3(4.96, 1.98, -7.73), 0.011, 0.011, 0.24, Vector3(1.25, 0, 0))
+	casa.cilindro(n, "cromo", Vector3(4.96, 1.95, -7.60), 0.062, 0.020, 0.07, Vector3(0.35, 0, 0))
+	# cortina vieja, recogida de un lado
+	casa.cilindro(n, "cromo", Vector3(4.56, 2.05, -6.80), 0.012, 0.012, 2.1, Vector3(PI / 2, 0, 0))
+	var tela := StandardMaterial3D.new()
+	tela.albedo_texture = load("res://arte/texturas/esmalte.png")
+	tela.albedo_color = Color(0.36, 0.32, 0.23)
+	tela.roughness = 0.6
+	tela.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var m := 44
+	for i in m + 1:
+		var k := float(i) / m
+		for j in 2:
+			var baja := float(j)
+			st.set_uv(Vector2(k * 1.2, baja * 1.4))
+			st.add_vertex(Vector3(4.56 + sin(k * 46.0) * (0.030 + 0.022 * baja) , 2.03 - 1.62 * baja + 0.02 * sin(k * 20.0) * baja, -5.80 - k * (0.72 + 0.10 * baja)))
+	for i in m:
+		for v: int in [0, 1, 2, 1, 3, 2]:
+			st.add_index(i * 2 + v)
+	st.generate_normals()
+	var cor := MeshInstance3D.new()
+	cor.mesh = st.commit()
+	cor.material_override = tela
+	n.add_child(cor)
+	# botiquin con espejo
+	espejo = casa._aparte("Espejo", ESPEJO, 0.0, func() -> void:
+		for s: float in [-1.0, 1.0]:
+			casa.caja("cromo", Vector3(s * 0.25, 0, 0), Vector3(0.03, 0.70, 0.05))
+			casa.caja("cromo", Vector3(0, s * 0.335, 0), Vector3(0.53, 0.03, 0.05))
+		casa.caja("negro", Vector3(0, 0, -0.01), Vector3(0.50, 0.66, 0.02)))
+	espejo.reparent(n)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.47, 0.64)
+	var vid := MeshInstance3D.new()
+	vid.mesh = q
+	var mv := StandardMaterial3D.new()
+	mv.albedo_texture = load("res://arte/texturas/espejo.png")
+	mv.albedo_color = Color(2.2, 2.3, 2.3)
+	mv.roughness = 0.12
+	mv.metallic_specular = 0.9
+	vid.material_override = mv
+	vid.position.z = 0.006
+	espejo.add_child(vid)
+	# lampara muerta, toallero, tapete
+	casa.caja("cromo", Vector3(2.95, 2.02, -7.83), Vector3(0.46, 0.07, 0.05))
+	for x: float in [-0.15, 0.0, 0.15]:
+		casa.cilindro(n, "sabana", Vector3(2.95 + x, 2.02, -7.76), 0.032, 0.040, 0.09, Vector3(PI / 2, 0, 0))
+	casa.cilindro(n, "cromo", Vector3(3.3, 1.18, -5.80), 0.010, 0.010, 0.62, Vector3(0, 0, PI / 2))
+	casa.caja("cobija", Vector3(3.22, 0.97, -5.80), Vector3(0.34, 0.44, 0.03))
+	casa.caja("cobija", Vector3(4.05, 0.018, -6.62), Vector3(0.52, 0.016, 0.80), Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.30, 0, 0.21)))
+	# lo que a veces hay en la tina
+	sangre = Node3D.new()
+	n.add_child(sangre)
+	var rojo := StandardMaterial3D.new()
+	rojo.albedo_color = Color(0.115, 0.004, 0.004)
+	rojo.roughness = 0.07
+	rojo.metallic_specular = 0.8
+	var p := PlaneMesh.new()
+	p.size = Vector2(0.60, 1.44)
+	var sup := MeshInstance3D.new()
+	sup.mesh = p
+	sup.material_override = rojo
+	sup.position = Vector3(4.96, 0.475, -6.80)
+	sangre.add_child(sup)
+	for g: Array in [[-6.55, 0.42, 0.030], [-6.62, 0.25, 0.018], [-7.05, 0.50, 0.024], [-6.93, 0.16, 0.014]]:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.006, g[1], g[2])
+		var c := MeshInstance3D.new()
+		c.mesh = b
+		c.material_override = rojo
+		c.position = Vector3(4.577, 0.53 - g[1] * 0.5, g[0])
+		sangre.add_child(c)
+		c = MeshInstance3D.new()
+		b = BoxMesh.new()
+		b.size = Vector3(0.10, 0.006, g[2])
+		c.mesh = b
+		c.material_override = rojo
+		c.position = Vector3(4.62, 0.541, g[0])
+		sangre.add_child(c)
+	sangre.visible = false
+	_chorro(n)
+	_vidrios(n)
+
+
+func _chorro(n: Node3D) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(0.004, 0.16)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = q
+	mm.instance_count = 170
+	for i in mm.instance_count:
+		var a := randf() * TAU
+		var r := sqrt(randf()) * 0.17
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 0.9), Vector3(cos(a) * r, randf_range(0.3, 1.85), sin(a) * r)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/lluvia.gdshader")
+	m.set_shader_parameter("alto", 1.55)
+	m.set_shader_parameter("base", 0.32)
+	m.set_shader_parameter("rapidez", 4.2)
+	m.set_shader_parameter("tono", Color(0.20, 0.22, 0.24))
+	mi.material_override = m
+	mi.custom_aabb = AABB(Vector3(-0.4, 0, -0.4), Vector3(0.8, 2.2, 0.8))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chorro = Node3D.new()
+	n.add_child(chorro)
+	chorro.position = Vector3(4.96, 0, -7.46)
+	chorro.add_child(mi)
+	chorro.visible = false
+
+
+func _vidrios(n: Node3D) -> void:
+	vidrios = Node3D.new()
+	n.add_child(vidrios)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	seed(60)
+	for i in 46:
+		var a := randf() * TAU
+		var r := randf_range(0.05, 0.75)
+		var c := Vector3(2.95 + cos(a) * r, 0.018, -7.15 + sin(a) * r * 0.6)
+		var t := randf_range(0.02, 0.10)
+		var g := randf() * TAU
+		var inc := Vector3(randf_range(-0.12, 0.12), 1, randf_range(-0.12, 0.12)).normalized()
+		for k: float in [0.0, -2.3, -4.0]:
+			st.set_normal(inc)
+			st.set_uv(Vector2(randf(), randf()))
+			st.add_vertex(c + Vector3(cos(g + k), 0.0, sin(g + k)) * t * randf_range(0.6, 1.0))
+	randomize()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.34, 0.38, 0.39)
+	m.roughness = 0.08
+	m.metallic_specular = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	vidrios.add_child(mi)
+	vidrios.visible = false
+
+
+## El espejo se cae solo: pega en el lavabo y revienta en el piso.
+func tirar_espejo() -> void:
+	var t := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(espejo, "position:y", 1.22, 0.24)
+	t.tween_property(espejo, "rotation:x", 0.35, 0.24)
+	await t.finished
+	t = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(espejo, "position", Vector3(2.99, 0.04, -7.10), 0.30)
+	t.tween_property(espejo, "rotation", Vector3(-PI / 2, 0.3, 0), 0.30)
+	await t.finished
+	espejo.get_child(-1).visible = false  # se queda el marco vacio
+	vidrios.visible = true
+
+
+# ---------------------------------------------------------------- oficina
+
+func _oficina(n: Node3D) -> void:
+	var c := Vector3(-5.36, 0, -12.1)
+	casa.caja("madera", c + Vector3(0, 0.765, 0), Vector3(0.80, 0.045, 1.74))
+	casa.caja("madera", c + Vector3(-0.36, 0.40, 0), Vector3(0.03, 0.70, 1.66))
+	for s: float in [-1.0, 1.0]:
+		for z: float in [0.31, 0.83]:
+			casa.caja("madera", c + Vector3(0, 0.40, s * z), Vector3(0.72, 0.70, 0.03))
+		casa.caja("madera", c + Vector3(0, 0.05, s * 0.57), Vector3(0.70, 0.06, 0.52))
+		casa.caja("madera", c + Vector3(-0.30, 0.40, s * 0.57), Vector3(0.03, 0.70, 0.52))
+		for y: float in [0.29, 0.52]:
+			casa.caja("madera", c + Vector3(0.345, y, s * 0.57), Vector3(0.02, 0.02, 0.52))
+		casa.choque(c + Vector3(0, 0.40, s * 0.57), Vector3(0.74, 0.80, 0.55))
+	casa.choque(c + Vector3(-0.25, 0.40, 0), Vector3(0.3, 0.80, 0.6))
+	# 6 cajones: 0,1,2 izquierda y 3,4,5 derecha, de arriba a abajo
+	for i in 6:
+		var y: float = [0.635, 0.405, 0.175][i % 3]
+		var z := 0.57 if i < 3 else -0.57
+		var d := casa._aparte("Cajon%d" % i, c + Vector3(0.36, y, z), 0.0, func() -> void:
+			casa.caja("madera", Vector3(0, 0, 0), Vector3(0.026, 0.205, 0.47))
+			casa.caja("madera", Vector3(0.012, 0, 0), Vector3(0.012, 0.15, 0.40))
+			casa.caja("laton", Vector3(0.034, 0, 0), Vector3(0.034, 0.022, 0.13))
+			casa.caja("piso", Vector3(-0.29, -0.085, 0), Vector3(0.56, 0.012, 0.43))
+			for s: float in [-1.0, 1.0]:
+				casa.caja("piso", Vector3(-0.29, -0.02, s * 0.215), Vector3(0.56, 0.13, 0.012))
+			casa.caja("piso", Vector3(-0.565, -0.02, 0), Vector3(0.012, 0.13, 0.43))
+			if i in [0, 1, 3, 4]:
+				casa.caja("papelito", Vector3(0, 0, 0), Vector3(0.21, 0.004 + 0.006 * (i % 2), 0.28), Transform3D(Basis(Vector3.UP, 0.3 - i * 0.17), Vector3(-0.18, -0.072, 0.02)))
+			if i == 2:
+				casa.caja("negro", Vector3(-0.2, -0.05, 0.05), Vector3(0.10, 0.05, 0.14)))
+		d.reparent(n)
+		cajones.append(d)
+		cajon_abierto.append(false)
+	llave = Node3D.new()
+	hacer_llave(llave)
+	add_child(llave)
+	llave.visible = false
+	llave.rotation = Vector3(0, 0.9, PI / 2)
+	# arriba del escritorio
+	casa.caja("papelito", Vector3.ZERO, Vector3(0.22, 0.012, 0.30), Transform3D(Basis(Vector3.UP, 0.15), c + Vector3(0.10, 0.794, 0.05)))
+	casa.caja("papelito", Vector3.ZERO, Vector3(0.22, 0.004, 0.30), Transform3D(Basis(Vector3.UP, -0.5), c + Vector3(0.16, 0.790, -0.38)))
+	casa.cilindro(n, "laton", c + Vector3(-0.16, 0.80, 0.60), 0.085, 0.075, 0.03)
+	casa.cilindro(n, "laton", c + Vector3(-0.16, 0.95, 0.60), 0.010, 0.010, 0.30)
+	casa.caja("libro2", c + Vector3(-0.12, 1.12, 0.60), Vector3(0.15, 0.07, 0.30))
+	# silla de oficina
+	var s := casa._aparte("SillaOficina", Vector3(-4.45, 0, -12.45), -2.2, casa._silla)
+	s.reparent(n)
+	casa.choque(Vector3(-4.45, 0.4, -12.45), Vector3(0.38, 0.8, 0.38))
+	# librero
+	var l := Vector3(-3.1, 0, -13.72)
+	for x: float in [-0.75, 0.75]:
+		casa.caja("madera", l + Vector3(x, 1.05, 0), Vector3(0.04, 2.1, 0.34))
+	casa.caja("madera", l + Vector3(0, 1.05, -0.15), Vector3(1.5, 2.1, 0.03))
+	seed(12)
+	for i in 6:
+		var y := 0.06 + i * 0.40
+		casa.caja("madera", l + Vector3(0, y, 0), Vector3(1.5, 0.035, 0.34))
+		if i == 5:
+			break
+		var x := -0.70
+		while x < 0.62:
+			var g := randf_range(0.025, 0.06)
+			if randf() < 0.78:
+				var h := randf_range(0.22, 0.32)
+				casa.caja("libro%d" % randi_range(1, 3), l + Vector3(x + g * 0.5, y + 0.018 + h * 0.5, 0.02), Vector3(g - 0.004, h, 0.21))
+			else:
+				x += randf_range(0.03, 0.14)
+			x += g
+	randomize()
+	casa.choque(l + Vector3(0, 1.0, 0), Vector3(1.55, 2.0, 0.40))
+	# archivero
+	var a := Vector3(-1.75, 0, -13.60)
+	casa.caja("fierro", a + Vector3(0, 0.66, 0), Vector3(0.46, 1.32, 0.56))
+	for i in 4:
+		casa.caja("fierro", a + Vector3(0, 0.18 + i * 0.32, 0.285), Vector3(0.41, 0.29, 0.02))
+		casa.caja("laton", a + Vector3(0, 0.22 + i * 0.32, 0.305), Vector3(0.12, 0.02, 0.03))
+	casa.choque(a + Vector3(0, 0.66, 0), Vector3(0.48, 1.4, 0.60))
+	# reloj parado a las 2:51
+	var r := Vector3(-5.77, 2.05, -12.1)
+	casa.cilindro(n, "madera", r, 0.21, 0.21, 0.04, Vector3(0, 0, PI / 2))
+	casa.cilindro(n, "papelito", r + Vector3(0.022, 0, 0), 0.18, 0.18, 0.006, Vector3(0, 0, PI / 2))
+	for m: Array in [[TAU * 51.0 / 60.0, 0.145, 0.010], [TAU * 2.85 / 12.0, 0.095, 0.016]]:
+		casa.caja("negro", Vector3(0, m[1] * 0.42, 0), Vector3(0.004, m[1], m[2]), Transform3D(Basis(Vector3.RIGHT, m[0]), r + Vector3(0.030, 0, 0)))
+	for h in 12:
+		casa.caja("negro", Vector3(0, 0.155, 0), Vector3(0.003, 0.025, 0.007), Transform3D(Basis(Vector3.RIGHT, h * TAU / 12.0), r + Vector3(0.027, 0, 0)))
+	casa._lamina("retrato1", Vector3(-3.0, 1.75, -10.095), PI, Vector2(0.54, 0.72)).reparent(n)
+	casa.caja("alfombra", Vector3(-3.6, 0.004, -11.9), Vector3(1.5, 0.010, 2.0))
+
+
+func hacer_llave(padre: Node3D) -> void:
+	var o := TorusMesh.new()
+	o.inner_radius = 0.012
+	o.outer_radius = 0.021
+	o.rings = 16
+	o.ring_segments = 8
+	var m := MeshInstance3D.new()
+	m.mesh = o
+	m.material_override = casa.mats["laton"]
+	m.position.z = 0.030
+	m.rotation.z = PI / 2
+	padre.add_child(m)
+	casa.cilindro(padre, "laton", Vector3(0, 0, -0.030), 0.0045, 0.0045, 0.085, Vector3(PI / 2, 0, 0))
+	for z: float in [-0.066, -0.052]:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.004, 0.022, 0.008)
+		var d := MeshInstance3D.new()
+		d.mesh = b
+		d.material_override = casa.mats["laton"]
+		d.position = Vector3(0, -0.012, z)
+		padre.add_child(d)
+
+
+func mover_cajon(i: int) -> void:
+	cajon_abierto[i] = not cajon_abierto[i]
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(cajones[i], "position:x", -5.0 + (0.34 if cajon_abierto[i] else 0.0), 0.55)
+
+
+# ---------------------------------------------------------------- cuarto de la mecedora
+
+func _vacio(n: Node3D) -> void:
+	var v := casa._aparte("VentanaSola", Vector3(-5.785, 1.62, -2.25), PI / 2, func() -> void:
+		casa.caja("luna", Vector3.ZERO, Vector3(1.5, 1.7, 0.02))
+		for s: float in [-1.0, 1.0]:
+			casa.caja("madera", Vector3(s * 0.79, 0, 0.02), Vector3(0.12, 1.95, 0.08))
+			casa.caja("madera", Vector3(0, s * 0.90, 0.02), Vector3(1.75, 0.12, 0.09))
+		casa.caja("madera", Vector3(0, 0, 0.02), Vector3(0.05, 1.75, 0.05))
+		casa.caja("madera", Vector3(0, 0.25, 0.02), Vector3(1.5, 0.05, 0.05)))
+	v.reparent(n)
+	luz_ventana = _omni(n, Vector3(-4.7, 1.8, -2.25), Color(0.45, 0.62, 0.92), 0.55, 5.2)
+	mecedora = casa._aparte("Mecedora", SILLA, 0.0, func() -> void:
+		casa.caja("madera", Vector3(0, 0.44, 0), Vector3(0.52, 0.035, 0.48))
+		for s: float in [-1.0, 1.0]:
+			casa.caja("madera", Vector3(s * 0.235, 0.24, -0.20), Vector3(0.036, 0.42, 0.036))
+			casa.caja("madera", Vector3(s * 0.235, 0.24, 0.20), Vector3(0.036, 0.42, 0.036))
+			casa.caja("madera", Vector3(s * 0.245, 0.56, -0.20), Vector3(0.030, 0.24, 0.030))
+			casa.caja("madera", Vector3(s * 0.255, 0.675, 0.01), Vector3(0.055, 0.026, 0.50))
+			casa.caja("madera", Vector3.ZERO, Vector3(0.040, 0.86, 0.036), Transform3D(Basis(Vector3.RIGHT, 0.17), Vector3(s * 0.225, 0.85, 0.29)))
+			for i in 9:
+				var a := (i - 4) * 0.082
+				casa.caja("madera", Vector3.ZERO, Vector3(0.036, 0.034, 0.098), Transform3D(Basis(Vector3.RIGHT, -a), Vector3(s * 0.235, 1.12 - 1.10 * cos(a), 1.10 * sin(a))))
+		for i in 5:
+			casa.caja("madera", Vector3.ZERO, Vector3(0.020, 0.72, 0.016), Transform3D(Basis(Vector3.RIGHT, 0.17), Vector3(-0.15 + i * 0.075, 0.82, 0.285)))
+		casa.caja("madera", Vector3.ZERO, Vector3(0.50, 0.11, 0.030), Transform3D(Basis(Vector3.RIGHT, 0.17), Vector3(0, 1.24, 0.357))))
+	mecedora.reparent(n)
+	figura = Node3D.new()
+	mecedora.add_child(figura)
+	var humo: ShaderMaterial = casa._humo.duplicate()
+	humo.set_shader_parameter("fuerza", 1.0)
+	humo.set_shader_parameter("piso", -1.5)
+	casa.modelo(figura, "sentada", humo)
+	figura.position.y = -0.02
+	nota = Node3D.new()
+	mecedora.add_child(nota)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.21, 0.27)
+	var h := MeshInstance3D.new()
+	h.mesh = q
+	var mh := StandardMaterial3D.new()
+	mh.albedo_texture = load("res://arte/texturas/hoja.png")
+	mh.roughness = 1.0
+	h.material_override = mh
+	h.rotation = Vector3(-PI / 2, 0.25, 0)
+	h.position = Vector3(0.02, 0.462, -0.03)
+	nota.add_child(h)
+	var b := StaticBody3D.new()
+	_choque_silla = CollisionShape3D.new()
+	var f := BoxShape3D.new()
+	f.size = Vector3(0.50, 0.9, 0.55)
+	_choque_silla.shape = f
+	_choque_silla.disabled = true
+	b.add_child(_choque_silla)
+	b.position = SILLA + Vector3(0, 0.45, 0)
+	add_child(b)
+	mecedora.visible = false
+	nota.visible = false
+	# de perfil a la puerta, a contraluz de la ventana
+	mecedora.rotation.y = 0.30
+
+
+## fuerza 0 = quieta
+func mecer(si: bool, con_alguien: bool) -> void:
+	mecedora.visible = true
+	_choque_silla.set_deferred("disabled", false)
+	figura.visible = con_alguien
+	create_tween().tween_property(self, "_vaiven", 0.15 if si else 0.0, 0.3 if si else 0.7)
+
+
+func _process(dt: float) -> void:
+	if not mecedora.visible:
+		return
+	_t += dt
+	var a := _vaiven * sin(_t * TAU / 2.2)
+	var base := Basis(Vector3.UP, 0.30)
+	var giro := Basis(Vector3.RIGHT, a)
+	var c := Vector3(0, 1.1, 0)
+	mecedora.transform = Transform3D(base * giro, SILLA + base * (c + Vector3(0, 0, 1.1 * a) - giro * c))
