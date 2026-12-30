@@ -4,7 +4,7 @@ Juego de terror psicológico en primera persona para celular, hecho en Godot 4.8
 
 Luka, de 6 años, entra con su mamá a una mansión para taparse de la lluvia. Ella entra al cuarto 251 y desaparece.
 
-Versión 0.9, en desarrollo.
+Versión 0.10, en desarrollo.
 
 ## Cómo abrirlo
 
@@ -26,8 +26,9 @@ Versión 0.9, en desarrollo.
 
 - `scripts/principal.gd`: la historia y lo que se puede tocar
 - `scripts/casa.gd` y `scripts/cuartos.gd`: la casa y los muebles
+- `scripts/reloj.gd`: el reloj de pie
 - `scripts/exterior.gd` y `scripts/mama.gd`: la llegada
-- `scripts/instrucciones.gd`: los tres consejos del inicio
+- `scripts/instrucciones.gd`: el cuadro del inicio
 - `scripts/jugador.gd` y `scripts/controles.gd`: Luka y los controles
 - `arte/`: texturas, modelos, sonidos y letras
 - `herramientas/`: programas de Python que generan el arte

@@ -135,13 +135,13 @@ if __name__=='__main__':
     for n,m,r,phi,perp,brazo,esp in(
         ('mano_der','manga_der',.0150,.90,(.62,.78),(.12,-.86,.50),0),
         ('mano_izq','manga_izq',.0042,.90,(.62,.78),(.20,-.76,.60),1),
-        ('mano_izq_toma','manga_toma',.0135,.55,(.80,-.60),(.30,-.75,.55),1)):
+        ('mano_izq_toma','manga_toma',.0135,.90,(.72,.62),(.16,-.84,.52),1)):
         h,c,ax=agarra(r,phi,N_); Rm=marco(ax,perp); exporta(n,h,c,Rm,N_,esp)
         if n=='mano_izq_toma':  # la misma mano, ya suelta
             h2={}
             for f,a in(('index',(.18,.38,.22)),('middle',(.26,.45,.26)),('ring',(.34,.52,.30)),('pinky',(.42,.56,.32))): h2.update(dedo(f,a,{'index':-.08,'pinky':.12}.get(f,0)))
             h2.update(pulgar((.10,0,.12,.15))); exporta('mano_izq_suelta',h2,c,Rm,N_,esp)
-        manga(m,muneca(c,Rm,N_),Rm@np.array([0,1.,0]),np.array(brazo,float),.34,.0275,.048 if n=='mano_izq_toma' else .042,esp,2.6 if n=='mano_izq_toma' else 7.)
+        manga(m,muneca(c,Rm,N_),Rm@np.array([0,1.,0]),np.array(brazo,float),.34,.0275,.042,esp,7.)
     # mano que se estira para tocar: dedos al frente, palma abajo, pulgar hacia el centro
     h2={}
     for f,a in(('index',(.05,.16,.10)),('middle',(.16,.30,.16)),('ring',(.24,.40,.22)),('pinky',(.28,.46,.26))): h2.update(dedo(f,a,{'index':-.05,'pinky':.12}.get(f,0)))

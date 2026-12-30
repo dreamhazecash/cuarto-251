@@ -10,6 +10,8 @@ var cajones: Array[Node3D] = []
 var cajon_abierto: Array[bool] = []
 var llave: Node3D
 var nota: Node3D
+var reloj: Reloj
+var tictac: AudioStreamPlayer3D
 var mecedora: Node3D
 var figura: Node3D
 var espejo: Node3D
@@ -19,10 +21,12 @@ var chorro: Node3D
 var cortina: Node3D
 var luz_ventana: OmniLight3D
 var _choque_silla: CollisionShape3D
+var _choque_reloj: CollisionShape3D
 var _t := 0.0
 var _vaiven := 0.0
 const ESPEJO := Vector3(2.95, 1.50, -7.80)
-const SILLA := Vector3(-3.45, 0, -2.25)
+const SILLA := Vector3(-3.45, 0, -2.60)
+const RELOJ := Vector3(-5.60, 0, -1.20)
 
 
 func _ready() -> void:
@@ -37,6 +41,8 @@ func _ready() -> void:
 	bano = _cuarto(_bano)
 	oficina = _cuarto(_oficina)
 	vacio = _cuarto(_vacio)
+	for c: Node3D in [bano, oficina, vacio]:
+		c.visible = false
 
 
 ## Cada cuarto cuelga de su nodo: con la puerta cerrada no se dibuja.
@@ -376,7 +382,7 @@ func mover_cajon(i: int) -> void:
 # ---------------------------------------------------------------- cuarto de la mecedora
 
 func _vacio(n: Node3D) -> void:
-	var v := casa._aparte("VentanaSola", Vector3(-5.785, 1.62, -2.25), PI / 2, func() -> void:
+	var v := casa._aparte("VentanaSola", Vector3(-5.785, 1.62, -3.30), PI / 2, func() -> void:
 		casa.caja("luna", Vector3.ZERO, Vector3(1.5, 1.7, 0.02))
 		for s: float in [-1.0, 1.0]:
 			casa.caja("madera", Vector3(s * 0.79, 0, 0.02), Vector3(0.12, 1.95, 0.08))
@@ -384,7 +390,8 @@ func _vacio(n: Node3D) -> void:
 		casa.caja("madera", Vector3(0, 0, 0.02), Vector3(0.05, 1.75, 0.05))
 		casa.caja("madera", Vector3(0, 0.25, 0.02), Vector3(1.5, 0.05, 0.05)))
 	v.reparent(n)
-	luz_ventana = _omni(n, Vector3(-4.7, 1.8, -2.25), Color(0.45, 0.62, 0.92), 0.55, 5.2)
+	luz_ventana = _omni(n, Vector3(-4.7, 1.8, -3.20), Color(0.45, 0.62, 0.92), 0.55, 5.2)
+	_polvo(n)
 	mecedora = casa._aparte("Mecedora", SILLA, 0.0, func() -> void:
 		casa.caja("madera", Vector3(0, 0.44, 0), Vector3(0.52, 0.035, 0.48))
 		for s: float in [-1.0, 1.0]:
@@ -433,6 +440,61 @@ func _vacio(n: Node3D) -> void:
 	nota.visible = false
 	# de perfil a la puerta, a contraluz de la ventana
 	mecedora.rotation.y = 0.30
+
+
+## Polvo en todo el piso, menos donde estuvo el reloj. Y en la pared, su silueta.
+func _polvo(n: Node3D) -> void:
+	for d: Array in [["polvo", Vector2(4.64, 5.0), Vector3(-3.48, 0.004, -2.5), Vector3(-PI / 2, 0, 0)], ["marca_reloj", Vector2(0.68, 2.45), Vector3(-5.735, 1.225, RELOJ.z), Vector3(0, PI / 2, 0)]]:
+		var q := QuadMesh.new()
+		q.size = d[1]
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://arte/texturas/%s.png" % d[0])
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 1.0
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = m
+		mi.position = d[2]
+		mi.rotation = d[3]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+	reloj = Reloj.new()
+	n.add_child(reloj)
+	reloj.armar(casa)
+	reloj.position = RELOJ
+	reloj.rotation.y = PI / 2
+	reloj.visible = false
+	tictac = AudioStreamPlayer3D.new()
+	tictac.stream = load("res://arte/sonidos/tictac.ogg")
+	tictac.stream.loop = true
+	tictac.unit_size = 2.0
+	tictac.max_distance = 7.5
+	tictac.volume_db = -3.0
+	add_child(tictac)
+	tictac.position = RELOJ + Vector3(0, 1.7, 0)
+	var b := StaticBody3D.new()
+	_choque_reloj = CollisionShape3D.new()
+	var f := BoxShape3D.new()
+	f.size = Vector3(0.40, 2.2, 0.60)
+	_choque_reloj.shape = f
+	_choque_reloj.disabled = true
+	b.add_child(_choque_reloj)
+	b.position = RELOJ + Vector3(0, 1.1, 0)
+	add_child(b)
+
+
+## Regresa el reloj, a esta hora.
+func hora(m: float) -> void:
+	reloj.visible = true
+	reloj.poner(m)
+	_choque_reloj.set_deferred("disabled", false)
+	if not tictac.playing:
+		tictac.play()
+
+
+func callar_reloj() -> void:
+	tictac.stop()
+	reloj.anda = false
 
 
 ## fuerza 0 = quieta

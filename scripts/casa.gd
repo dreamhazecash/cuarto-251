@@ -21,7 +21,10 @@ var sombra: Node3D
 var cuartos: Cuartos
 var oso: Node3D
 var puertas := {}
-var _choque_pared: CollisionShape3D
+var entrada: Node3D
+var rendija: ShaderMaterial
+var huellas_llegan: Node3D
+var huellas_salen: Node3D
 var _humo: ShaderMaterial
 var hoja_izq: Node3D
 var hoja_der: Node3D
@@ -29,9 +32,7 @@ var lampara: OmniLight3D
 var luz_puerta: OmniLight3D
 var puerta_251: Node3D
 var luz_251: OmniLight3D
-var brillo_251: MeshInstance3D
 var cuarto_251: Node3D
-var pared_251: Node3D
 var linterna_piso: Node3D
 var pantalla_tele: StandardMaterial3D
 
@@ -46,6 +47,7 @@ func _ready() -> void:
 	_cuarto_249()
 	_cuarto_250()
 	_pasillo()
+	_huellas()
 	_soltar(self)
 	cuartos = Cuartos.new()
 	cuartos.casa = self
@@ -356,7 +358,8 @@ const PUERTAS := {
 
 
 func _puertas() -> void:
-	puerta(Vector3(-0.49, 0, 0.97), 0, "")  # por aqui entraron; ya no abre
+	entrada = puerta(Vector3(-0.49, 0, 0.97), 0, "")  # por aqui entraron; ya no abre
+	_rendija()
 	for k: String in PUERTAS:
 		var d: Array = PUERTAS[k]
 		var n := puerta(d[0], deg_to_rad(d[1]), "251" if k == "246" else k)
@@ -394,12 +397,6 @@ func ver_cuarto(k: String, si: bool) -> void:
 		cuartos.vacio.visible = si
 
 
-## Con la llave, detras de la puerta ya no hay pared.
-func quitar_pared() -> void:
-	pared_251.visible = false
-	_choque_pared.set_deferred("disabled", true)
-
-
 ## Se abre el techo arriba de la escalera que no llevaba a nada.
 func abrir_techo() -> void:
 	var antes := _acum
@@ -416,50 +413,30 @@ func abrir_techo() -> void:
 
 ## El cuarto 251 existe solo mientras ella entra. Despues hay pared.
 func _cuarto_251() -> void:
-	pared_251 = _aparte("Pared251", Vector3.ZERO, 0.0, func() -> void:
-		caja("papel", Vector3(-1.07, 1.5, -2.0), Vector3(0.10, 1.32, 1.0))
-		caja("madera", Vector3(-1.07, 0.42, -2.0), Vector3(0.12, 0.84, 1.0))
-		caja("madera", Vector3(-1.07, 0.09, -2.0), Vector3(0.15, 0.17, 1.0))
-		caja("madera", Vector3(-1.07, 0.83, -2.0), Vector3(0.17, 0.06, 1.0)))
-	var b := StaticBody3D.new()
-	var f := CollisionShape3D.new()
-	var s := BoxShape3D.new()
-	s.size = Vector3(0.12, 2.2, 1.0)
-	f.shape = s
-	b.add_child(f)
-	b.position = Vector3(-1.08, 1.1, -2.0)
-	_choque_pared = f
-	add_child(b)
 	cuarto_251 = _aparte("Cuarto251", Vector3.ZERO, 0.0, func() -> void:
 		caja("papel", Vector3(-2.5, 1.55, -0.45), Vector3(2.8, 3.1, 0.1))
 		caja("papel", Vector3(-2.5, 1.55, -3.55), Vector3(2.8, 3.1, 0.1))
 		caja("madera", Vector3(-2.5, 0.42, -0.51), Vector3(2.8, 0.84, 0.05))
 		caja("madera", Vector3(-2.5, 0.42, -3.49), Vector3(2.8, 0.60, 0.05))
 		caja("papel", Vector3(-3.85, 1.55, -2.0), Vector3(0.1, 3.1, 3.1))
-		for x: float in [-0.62, 0.0, 0.62]:
-			caja("madera", Vector3(-2.55 + x, 1.62, -3.42), Vector3(0.09 if x != 0.0 else 0.045, 1.85, 0.08))
-		for y: float in [0.72, 1.45, 2.52]:
-			caja("madera", Vector3(-2.55, y, -3.42), Vector3(1.33, 0.09 if y != 1.45 else 0.045, 0.08)))
-	var q := QuadMesh.new()
-	q.size = Vector2(1.15, 1.75)
-	brillo_251 = MeshInstance3D.new()
-	brillo_251.mesh = q
-	var m := ShaderMaterial.new()
-	m.shader = load("res://scripts/resplandor.gdshader")
-	brillo_251.material_override = m
-	brillo_251.position = Vector3(-2.55, 1.62, -3.44)
-	cuarto_251.add_child(brillo_251)
+		caja("madera", Vector3(-3.79, 0.42, -2.0), Vector3(0.05, 0.84, 3.1)))
+	# al fondo, un reloj de pie. Marca la hora en que ella desaparece.
+	var rel := Reloj.new()
+	cuarto_251.add_child(rel)
+	rel.armar(self)
+	rel.position = Vector3(-3.20, 0, -3.19)
+	rel.rotation.y = 0.90
+	rel.poner(171)
+	rel.anda = false
 	cuarto_251.visible = false
-	luz_251 = _omni(Vector3(-2.5, 1.75, -3.15), Color(1.0, 0.80, 0.54), 0.0, 7.0)
+	luz_251 = _omni(Vector3(-2.65, 2.62, -2.35), Color(1.0, 0.74, 0.44), 0.0, 5.0)
 	luz_251.shadow_enabled = true
 
 
 func brillo(f: float) -> void:
-	luz_251.light_energy = 3.0 * f
+	luz_251.light_energy = 1.2 * f
 	luz_251.visible = f > 0.01
 	cuarto_251.visible = f > 0.01
-	pared_251.visible = f <= 0.01
-	brillo_251.material_override.set_shader_parameter("fuerza", f)
 
 
 func armar_linterna(padre: Node3D) -> StandardMaterial3D:
@@ -767,6 +744,74 @@ func _pasillo() -> void:
 	for x: float in [-0.075, 0.075]:
 		modelo(sombra, "mama_pierna", _humo).position = Vector3(x, 0.888, 0.01)
 	sombra.visible = false
+
+
+## Por debajo de la puerta de entrada se mete la luz de la tormenta.
+func _rendija() -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2(0.94, 0.62)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	rendija = ShaderMaterial.new()
+	rendija.shader = load("res://scripts/rendija.gdshader")
+	mi.material_override = rendija
+	mi.position = Vector3(0, 0.022, 0.62)
+	mi.rotation.y = PI
+	add_child(mi)
+
+
+## Pisadas mojadas. Cada una: [x, z, hacia donde ve (0 = al fondo), largo, izquierda]
+func _pisadas(lista: Array) -> Node3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for h: Array in lista:
+		var b := Basis(Vector3.UP, h[2])
+		var l: float = h[3] * 0.5
+		var a := l * 0.42
+		var u := -1.0 if h[4] else 1.0
+		for v: Array in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.5 - 0.5 * v[0] * u, 0.5 + 0.5 * v[1]))
+			st.add_vertex(Vector3(h[0], 0.0135, h[1]) + b * Vector3(v[0] * a, 0, v[1] * l))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://arte/texturas/pisada.png")
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1, 1, 1, 0.80)
+	m.roughness = 0.10
+	m.metallic_specular = 0.9
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+## Un caminito de pisadas por estos puntos.
+func _camino(puntos: Array, largo: float, paso: float, separa: float) -> Array:
+	var l := []
+	var izq := true
+	for i in puntos.size() - 1:
+		var a: Vector2 = puntos[i]
+		var b: Vector2 = puntos[i + 1]
+		var d := (b - a).normalized()
+		var n := maxi(1, roundi(a.distance_to(b) / paso))
+		for k in n:
+			var p := a.lerp(b, float(k) / n) + Vector2(d.y, -d.x) * separa * (1.0 if izq else -1.0)
+			l.append([p.x, p.y, atan2(-d.x, -d.y) + (0.10 if izq else -0.10), largo, izq])
+			izq = not izq
+	return l
+
+
+func _huellas() -> void:
+	# las de ella llegan a la puerta 251 y ahi se acaban
+	var l := _camino([Vector2(-0.02, 0.62), Vector2(-0.05, -1.35), Vector2(-0.98, -1.98)], 0.255, 0.44, 0.085)
+	l.append_array(_camino([Vector2(0.42, 0.62), Vector2(0.60, -0.62)], 0.165, 0.30, 0.055))
+	huellas_llegan = _pisadas(l)
+	# estas aparecen despues: salen de ahi y se van al fondo
+	huellas_salen = _pisadas(_camino([Vector2(-0.90, -2.06), Vector2(-0.18, -2.75), Vector2(-0.10, -7.0), Vector2(0.10, -12.4)], 0.255, 0.46, 0.085))
+	huellas_salen.visible = false
 
 
 ## Lo unico que se alcanza a ver desde abajo de la cama.
