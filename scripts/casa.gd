@@ -148,6 +148,28 @@ func caja(material: String, c: Vector3, t: Vector3, base := Transform3D.IDENTITY
 				st.add_vertex(base * q)
 
 
+## Tablero de puerta, por los dos lados, con la orilla inclinada: un filo recto
+## tan delgado se ve como rayitas cortadas en la pantalla del celular.
+func _tablero(c: Vector2, fuera: Vector2, dentro: Vector2, z0: float, z1: float) -> void:
+	var st: SurfaceTool = _acum["madera"]
+	var esc: float = mats["madera"].get_meta("metros")
+	for s: float in [1.0, -1.0]:
+		var a: Array[Vector3] = []
+		var b: Array[Vector3] = []
+		for e: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+			a.append(Vector3(c.x + e.x * fuera.x, c.y + e.y * fuera.y, s * z0))
+			b.append(Vector3(c.x + e.x * dentro.x, c.y + e.y * dentro.y, s * z1))
+		var caras := [b]
+		for i in 4:
+			caras.append([a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]])
+		for p: Array in caras:
+			var n: Vector3 = (p[1] - p[0]).cross(p[2] - p[0]).normalized() * s
+			for i: int in ([0, 2, 1, 0, 3, 2] if s > 0.0 else [0, 1, 2, 0, 2, 3]):
+				st.set_normal(n)
+				st.set_uv(Vector2(p[i].x, -p[i].y) / esc + Vector2(c.x + c.y, 0.0) * 0.37)
+				st.add_vertex(p[i])
+
+
 ## Termina las cajas pendientes y las cuelga de un nodo.
 func _soltar(padre: Node3D) -> void:
 	for k: String in _acum:
@@ -325,8 +347,7 @@ func _hoja(numero: String) -> void:
 	caja("madera", Vector3(0.49, 1.06, 0), Vector3(0.96, 2.10, 0.045))
 	for y: float in [0.52, 1.52]:
 		for x: float in [0.27, 0.71]:
-			caja("madera", Vector3(x, y, 0), Vector3(0.33, 0.78, 0.075))
-			caja("madera", Vector3(x, y, 0), Vector3(0.25, 0.70, 0.100))
+			_tablero(Vector2(x, y), Vector2(0.33, 0.78), Vector2(0.25, 0.70), 0.0225, 0.0375)
 	caja("laton", Vector3(0.90, 1.0, 0), Vector3(0.05, 0.17, 0.056))
 	caja("laton", Vector3(0.49, 1.99, 0), Vector3(0.17, 0.085, 0.056))
 	caja("laton", Vector3(0.88, 1.03, 0), Vector3(0.045, 0.045, 0.15))

@@ -307,6 +307,7 @@ func _despierta_251() -> void:
 	await esperar(0.5)
 	tocar("luka_mami", -1)
 	controles.visibles = true
+	controles.jugando = true
 	jugador.activo = true
 	etapa = "puerta_251"
 
@@ -334,6 +335,7 @@ func _junto(lado: float, frente: float) -> Vector3:
 func _intro() -> void:
 	intro_vista = true
 	etapa = "intro"
+	controles.jugando = true
 	create_tween().tween_property(titulo, "modulate:a", 0.0, 1.0)
 	create_tween().tween_property(pie, "modulate:a", 0.0, 0.6)
 	var afuera := Exterior.new()
@@ -1841,3 +1843,4 @@ func _poner_oso() -> void:
 	await esperar(2.5)
 	create_tween().tween_property(pie, "modulate:a", 0.8, 1.0)
 	etapa = "fin"
+	controles.jugando = false

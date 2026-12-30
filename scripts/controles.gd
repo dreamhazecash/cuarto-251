@@ -17,6 +17,7 @@ const NADIE := -2147483648  # ningun dedo (el iPhone usa numeros raros)
 var visibles := false
 var solo_mirar := false
 var pausado := false
+var jugando := false
 var nota: Texture2D
 var renglones: Array = []
 var _bajo := {}
@@ -43,6 +44,14 @@ func _ready() -> void:
 	Input.emulate_mouse_from_touch = false
 	if OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android"):
 		Input.emulate_touch_from_mouse = false  # el celular manda toque y mouse a la vez
+		get_viewport().size_changed.connect(_parado)
+
+
+## Con el celular parado no se juega: se queda en pausa.
+func _parado() -> void:
+	var v := DisplayServer.window_get_size()
+	if v.x < v.y and jugando and not pausado:
+		pausa(true)
 
 
 func _p_luz() -> Vector2:

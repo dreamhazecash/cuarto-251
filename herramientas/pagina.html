@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <title>Cuarto 251</title>
 <meta name="description" content="Juego de terror psicológico en primera persona para celular acostado. Un niño con linterna busca a su mamá en un pasillo oscuro, arregla un radio viejo y se esconde en un ropero. Prueba jugable de uno o dos minutos, en 3D, con colores cafés y mucha oscuridad.">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cuarto 251">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{color:#d8cfb8;font:18px/1.5 Georgia,serif}
@@ -14,18 +17,35 @@ body{color:#d8cfb8;font:18px/1.5 Georgia,serif}
 #carga p{margin:0}
 #riel{width:min(260px,60vw);height:3px;background:#2a231a}
 #barra{height:100%;width:0;background:#d8a55a}
-#gira{position:fixed;left:0;right:0;bottom:0;padding:14px;text-align:center;background:#1a120b;display:none}
-@media (orientation:portrait) and (pointer:coarse){#gira{display:block}}
+#gira{position:fixed;inset:0;place-content:center;justify-items:center;gap:26px;padding:24px;text-align:center;background:#000;font-size:22px;display:none}
+#gira i{width:52px;height:92px;border:3px solid #d8a55a;border-radius:11px;animation:gira 3s ease-in-out infinite}
+#gira small{font-size:15px;opacity:.6}
+@keyframes gira{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#gira{display:grid}}
 </style>
 $GODOT_HEAD_INCLUDE
 </head>
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="carga"><p id="texto">Abriendo la casa…</p><div id="riel"><div id="barra"></div></div></div>
-<div id="gira">Voltea tu celular para jugar acostado</div>
+<div id="gira"><i></i><div>Voltea tu celular</div><small>Si no gira, quítale el bloqueo de giro</small></div>
 <script src="$GODOT_URL"></script>
 <script>
 {
+// En el iPhone, abierto desde el icono, a veces la pagina queda recorrida hacia abajo y se corta.
+// El toque dice cuanto: si lo de abajo no cabe, el juego se hace asi de mas bajito.
+let quita = 0;
+try {
+  const d = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+  const alto = () => d.get.call(window);
+  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => alto() - quita });
+  window.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    const baja = Math.round(t.screenY - t.clientY);
+    const falta = baja + alto() - Math.min(screen.width, screen.height);
+    quita = navigator.standalone && innerWidth > alto() && baja > 0 && falta > 2 && falta < 110 ? falta : 0;
+  }, { capture: true, passive: true });
+} catch (e) { console.warn(e); }
 const config = $GODOT_CONFIG;
 const motor = new Engine(config);
 const $ = (i) => document.getElementById(i);
