@@ -7,7 +7,7 @@ signal voltear(delta: Vector2)
 signal toco(donde: Vector2)  # un toque corto sobre algo del cuarto
 signal cerrar_nota
 signal luz
-signal toque
+signal toque(donde: Vector2)
 signal reiniciar
 signal consejos
 
@@ -23,6 +23,9 @@ var _bajo := {}
 var _letra_nota: Font
 var linterna_on := true
 var hay_linterna := true
+var trae := ""        # lo que lleva Luka: antena, llave u oso
+var _dibujo: Texture2D
+var _ve_dibujo := 0.0
 var _dedo_mov := NADIE
 var _dedo_mira := NADIE
 var _pos_mira := Vector2.ZERO
@@ -85,7 +88,7 @@ func _input(e: InputEvent) -> void:
 		elif pausado:
 			return
 		elif not visibles:
-			toque.emit()
+			toque.emit(-Vector2.ONE)
 		elif nota:
 			cerrar_nota.emit()
 		elif e.physical_keycode == KEY_E:
@@ -105,7 +108,7 @@ func _input(e: InputEvent) -> void:
 				_pos_mira = e.position
 				return
 			if not visibles:
-				toque.emit()
+				toque.emit(e.position)
 				return
 			if nota:
 				cerrar_nota.emit()
@@ -149,7 +152,11 @@ func _input(e: InputEvent) -> void:
 			voltear.emit(giro)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if trae != "" and _ve_dibujo <= 0.0:
+		_dibujo = load("res://arte/texturas/trae_%s.png" % trae)
+	var es := trae != "" and _dibujo and _dibujo.resource_path.contains(trae)
+	_ve_dibujo = move_toward(_ve_dibujo, 1.0 if es else 0.0, dt * 1.6)
 	queue_redraw()
 
 
@@ -173,6 +180,9 @@ func _draw() -> void:
 		draw_line(z + Vector2(x, -10), z + Vector2(x, 10), Color(hueso, 0.34), 5.0, true)
 	if not visibles:
 		return
+	# un dibujito a lapiz, casi borrado, de lo que trae
+	if _ve_dibujo > 0.0:
+		draw_texture_rect(_dibujo, Rect2(Vector2(44, size.y - 142), Vector2(98, 98)), false, Color(0.93, 0.87, 0.72, 0.34 * _ve_dibujo))
 	if hay_linterna:
 		var l := _p_luz()
 		draw_arc(l, 36, 0, TAU, 48, Color(hueso, 0.20), 2.0, true)

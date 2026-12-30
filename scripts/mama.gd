@@ -3,9 +3,7 @@ extends Node3D
 ## La mama de Luka. Solo se ve su sombra. Camina hacia -Z.
 
 var material: ShaderMaterial
-var mano: Node3D           # su mano derecha, la que agarra Luka
-var agarre: Node3D         # donde esta la mano de Luka
-var suelta := 0.0          # 0 = agarrada, 1 = la mano cuelga
+var mano: Node3D           # su mano derecha
 var _cuerpo: Node3D
 var _brazo: Node3D
 var _manga_a: MeshInstance3D
@@ -36,12 +34,7 @@ func armar(casa: Casa) -> void:
 		_piernas.append(n)
 	mano = Node3D.new()
 	add_child(mano)
-	var piel := StandardMaterial3D.new()
-	piel.albedo_color = Color(0.34, 0.24, 0.19)
-	piel.vertex_color_use_as_albedo = true
-	piel.roughness = 0.7
-	piel.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-	casa.modelo(mano, "mama_mano", piel).layers = 2
+	casa.modelo(mano, "mama_mano", material)
 	_manga_a = _tubo(0.047, 0.043)
 	_manga_b = _tubo(0.043, 0.036)
 	_antes = global_position
@@ -70,7 +63,7 @@ func _process(dt: float) -> void:
 	var v := (global_position - _antes)
 	_antes = global_position
 	v.y = 0.0
-	_vel = lerpf(_vel, minf(v.length() / maxf(dt, 0.001), 1.6), minf(1.0, dt * 8.0))
+	_vel = lerpf(_vel, minf(v.length() / maxf(dt, 0.001), 2.1), minf(1.0, dt * 8.0))
 	_fase += _vel * dt * 4.6
 	var k := clampf(_vel / 1.1, 0.0, 1.0)
 	for i in 2:
@@ -78,11 +71,8 @@ func _process(dt: float) -> void:
 	_cuerpo.position = Vector3(sin(_fase) * 0.012 * k, absf(cos(_fase)) * 0.022 * k - 0.012 * k, 0)
 	_cuerpo.rotation = Vector3(-0.03 * k, sin(_fase) * 0.05 * k, sin(_fase) * 0.018 * k)
 	_brazo.rotation.x = sin(_fase) * 0.42 * k
-	# la mano: agarrada de Luka, o colgando a su lado
-	var cuelga := Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 - sin(_fase) * 0.35 * k, 0, 0)), Vector3(0.215, 0.60, -0.02 - sin(_fase) * 0.20 * k))
-	var t := cuelga
-	if agarre and suelta < 1.0:
-		t = (global_transform.affine_inverse() * agarre.global_transform).orthonormalized().interpolate_with(cuelga, suelta)
+	# la mano cuelga a su lado
+	var t := Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 - sin(_fase) * 0.35 * k, 0, 0)), Vector3(0.215, 0.60, -0.02 - sin(_fase) * 0.20 * k))
 	mano.transform = t
 	var h := _cuerpo.transform * HOMBRO
 	var m := t * MUNECA

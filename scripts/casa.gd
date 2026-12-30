@@ -25,6 +25,8 @@ var entrada: Node3D
 var rendija: ShaderMaterial
 var huellas_llegan: Node3D
 var huellas_salen: Node3D
+var huellas_nino: Node3D
+var bulto: MeshInstance3D  # la cobija, cuando alguien lo tapo
 var _humo: ShaderMaterial
 var hoja_izq: Node3D
 var hoja_der: Node3D
@@ -32,7 +34,6 @@ var lampara: OmniLight3D
 var luz_puerta: OmniLight3D
 var puerta_251: Node3D
 var luz_251: OmniLight3D
-var cuarto_251: Node3D
 var linterna_piso: Node3D
 var pantalla_tele: StandardMaterial3D
 
@@ -365,7 +366,9 @@ func _puertas() -> void:
 		var n := puerta(d[0], deg_to_rad(d[1]), "251" if k == "246" else k)
 		puertas[k] = {"nodo": n, "abierta": false, "mueve": false}
 	puerta_251 = puertas["246"].nodo
-	_cuarto_251()
+	luz_251 = _omni(Vector3(-4.55, 2.75, -3.75), Color(1.0, 0.74, 0.44), 0.0, 6.5)
+	luz_251.shadow_enabled = true
+	luz_251.visible = false
 
 
 ## Abre o cierra. Mientras gira no estorba, para no empujar a Luka.
@@ -411,32 +414,10 @@ func abrir_techo() -> void:
 	_acum = antes
 
 
-## El cuarto 251 existe solo mientras ella entra. Despues hay pared.
-func _cuarto_251() -> void:
-	cuarto_251 = _aparte("Cuarto251", Vector3.ZERO, 0.0, func() -> void:
-		caja("papel", Vector3(-2.5, 1.55, -0.45), Vector3(2.8, 3.1, 0.1))
-		caja("papel", Vector3(-2.5, 1.55, -3.55), Vector3(2.8, 3.1, 0.1))
-		caja("madera", Vector3(-2.5, 0.42, -0.51), Vector3(2.8, 0.84, 0.05))
-		caja("madera", Vector3(-2.5, 0.42, -3.49), Vector3(2.8, 0.60, 0.05))
-		caja("papel", Vector3(-3.85, 1.55, -2.0), Vector3(0.1, 3.1, 3.1))
-		caja("madera", Vector3(-3.79, 0.42, -2.0), Vector3(0.05, 0.84, 3.1)))
-	# al fondo, un reloj de pie. Marca la hora en que ella desaparece.
-	var rel := Reloj.new()
-	cuarto_251.add_child(rel)
-	rel.armar(self)
-	rel.position = Vector3(-3.20, 0, -3.19)
-	rel.rotation.y = 0.90
-	rel.poner(171)
-	rel.anda = false
-	cuarto_251.visible = false
-	luz_251 = _omni(Vector3(-2.65, 2.62, -2.35), Color(1.0, 0.74, 0.44), 0.0, 5.0)
-	luz_251.shadow_enabled = true
-
-
+## La luz del cuarto 251. Solo existe mientras ella entra.
 func brillo(f: float) -> void:
-	luz_251.light_energy = 1.2 * f
+	luz_251.light_energy = 1.5 * f
 	luz_251.visible = f > 0.01
-	cuarto_251.visible = f > 0.01
 
 
 func armar_linterna(padre: Node3D) -> StandardMaterial3D:
@@ -546,6 +527,21 @@ func _cuarto_248() -> void:
 		ojo.position = Vector3(s, 0.252, 0.063)
 		oso.add_child(ojo)
 	_lamina("dibujo", Vector3(5.385, 1.62, z + 0.1), -PI / 2, Vector2(0.56, 0.42), false)
+	# asi se ve la cobija con alguien adentro
+	var b := SphereMesh.new()
+	b.radius = 1.0
+	b.height = 2.0
+	bulto = MeshInstance3D.new()
+	bulto.mesh = b
+	var mb: StandardMaterial3D = mats["cobija"].duplicate()
+	mb.uv1_triplanar = true
+	mb.uv1_world_triplanar = true
+	mb.uv1_scale = Vector3.ONE / 0.9
+	bulto.material_override = mb
+	bulto.position = Vector3(4.02, 0.60, z)
+	bulto.scale = Vector3(0.78, 0.25, 0.42)
+	bulto.visible = false
+	add_child(bulto)
 	# buro con lampara muerta
 	caja("madera", Vector3(5.12, 0.28, z - 0.86), Vector3(0.42, 0.56, 0.42))
 	caja("madera", Vector3(5.10, 0.575, z - 0.86), Vector3(0.50, 0.035, 0.48))
@@ -707,7 +703,7 @@ func _cuarto_250() -> void:
 	s.position.y = 0.21
 	choque(Vector3(3.2, 0.3, -8.45), Vector3(0.5, 0.6, 0.7))
 	_lamina("retrato3", Vector3(2.4, 1.75, -8.095), PI, Vector2(0.48, 0.64))
-	luz_puerta = _omni(Vector3(0.2, 1.9, -10.2), Color(1.0, 0.62, 0.3), 0.0, 5.0)
+	luz_puerta = _omni(Vector3(0.2, 1.9, -10.2), Color(0.62, 0.68, 0.85), 0.0, 5.0)
 
 
 func _pasillo() -> void:
@@ -812,14 +808,27 @@ func _huellas() -> void:
 	# estas aparecen despues: salen de ahi y se van al fondo
 	huellas_salen = _pisadas(_camino([Vector2(-0.90, -2.06), Vector2(-0.18, -2.75), Vector2(-0.10, -7.0), Vector2(0.10, -12.4)], 0.255, 0.46, 0.085))
 	huellas_salen.visible = false
+	# el otro nino: de la oficina al ropero
+	huellas_nino = _pisadas(_camino([Vector2(-1.55, -11.30), Vector2(-0.90, -11.25), Vector2(1.10, -10.24), Vector2(4.25, -10.20)], 0.165, 0.52, 0.045))
+	huellas_nino.visible = false
 
 
-## Lo unico que se alcanza a ver desde abajo de la cama.
-func piernas(pos: Vector3, giro: float) -> void:
-	sombra.position = pos
-	sombra.rotation = Vector3(0, giro, 0)
+## Alguien pasa por el pasillo, despacio. Es apenas mas negro que lo oscuro.
+func cruza_pasillo(desde: float, hasta: float, segundos: float) -> void:
+	sombra.position = Vector3(-0.10, 0, desde)
+	sombra.rotation = Vector3(0, 0.0 if hasta < desde else PI, 0)
 	_humo.set_shader_parameter("piso", -0.9)
-	create_tween().tween_method(sombra_fuerza, 0.0, 1.0, 0.5)
+	sombra_fuerza(1.0)
+	var t := 0.0
+	while t < segundos and sombra.visible:
+		await get_tree().process_frame
+		if get_tree().paused:
+			continue
+		t += get_process_delta_time()
+		sombra.position.z = lerpf(desde, hasta, t / segundos)
+		for i in 2:
+			sombra.get_child(3 + i).rotation.x = sin(t * PI + PI * i) * 0.36
+	sombra_fuerza(0.0)
 
 
 func sombra_fuerza(f: float) -> void:

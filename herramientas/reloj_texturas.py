@@ -25,16 +25,16 @@ a=np.clip(gaussian_filter(s0,1.2)*(1.05+.10*n_+.16*n2),0,1); im(np.ones((320,128
 W_,H_=1024,1104; mx=lambda x:(x+5.80)/4.64*W_; mz=lambda z:(z+5.0)/5.0*H_
 g=lambda q:np.resize(campo(q,1104),(1104,1104))[:H_,:W_]
 al=.80+.07*g(3)+.10*g(34); X,Z=np.meshgrid(np.arange(W_)/W_*4.64-5.80,np.arange(H_)/H_*5-5)
-al-=.22*np.exp(-((Z+2.0)/.22)**2)*(X>-4.9)*np.interp(X,[-4.9,-3.2,-1.16],[0,.3,1])   # la entrada esta un poco mas pisada
-ap=np.ones((H_,W_)); rx0,rx1,rz0,rz1=mx(-5.80),mx(-5.43),mz(-1.50),mz(-.90); L=Image.new('L',(W_,H_),0); ImageDraw.Draw(L).rectangle((rx0,rz0,rx1,rz1),fill=255); q=np.asarray(L.filter(ImageFilter.GaussianBlur(1.6)))/255.; ap*=1-q*.985
+al-=.22*np.exp(-((Z+2.0+(-1.35-X)*.62)/.25)**2)*(X>-4.9)*np.interp(X,[-4.9,-3.2,-1.16],[0,.3,1])   # la entrada esta un poco mas pisada
+ap=np.ones((H_,W_)); rx0,rx1,rz0,rz1=mx(-5.80),mx(-5.43),mz(-4.65),mz(-4.05); L=Image.new('L',(W_,H_),0); ImageDraw.Draw(L).rectangle((rx0,rz0,rx1,rz1),fill=255); q=np.asarray(L.filter(ImageFilter.GaussianBlur(1.6)))/255.; ap*=1-q*.985
 or_=np.asarray(L.filter(ImageFilter.GaussianBlur(9)))/255.*(1-q); al=al+.75*or_                # el polvo se junta en la orilla
 def pisa(px,pz,ang,izq,l=.255):
     global ap
     e=int(l/5.0*H_*1.0); t=Image.fromarray((np.clip(s0,0,1)*255).astype('uint8')).resize((int(e*.40),e),3)
     if not izq: t=t.transpose(0)
     t=t.rotate(ang,expand=True,resample=3); u=Image.new('L',(W_,H_),0); u.paste(t,(int(mx(px)-t.width/2),int(mz(pz)-t.height/2))); ap*=1-.90*np.asarray(u)/255.
-A,B=np.array([-1.35,-1.95]),np.array([-5.16,-1.22]); u=(B-A)/np.linalg.norm(B-A); pr=np.array([-u[1],u[0]]); ang=np.degrees(np.arctan2(-u[0],-u[1]))
-for k in range(8): p=A+(B-A)*k/7; sd=1 if k%2 else -1; pisa(*(p+pr*sd*.085),ang,k%2==0)
+A,B=np.array([-1.35,-1.95]),np.array([-5.16,-4.37]); u=(B-A)/np.linalg.norm(B-A); pr=np.array([-u[1],u[0]]); ang=np.degrees(np.arctan2(-u[0],-u[1]))
+for k in range(10): p=A+(B-A)*k/9; sd=1 if k%2 else -1; pisa(*(p+pr*sd*.085),ang,k%2==0)
 pisa(*(B+u*.02-pr*.085),ang,True)                                                                                  # los dos pies juntos: ahi se acaban
 c=np.ones((H_,W_,3))*[.40,.375,.335]*(1+.05*g(2)+.06*g(20))[...,None]; im(c,np.clip(al,0,1)*ap,'polvo')
 # lo que el reloj tapo en la pared: papel sin manchar y orilla de mugre

@@ -140,9 +140,7 @@ def habla(txt,rit=1.08,asp=.10,cuarto=None):
     v=voz(txt); v=mundo(v,lambda x,f:190+(f-np.median(f[f>0]))*.8 if (f>0).any() else f,[(0,0.),(1,len(v)/F*rit)],1.02,asp); v=fil(v,'highpass',130)
     return sala(v,*cuarto) if cuarto else np.concatenate([v,np.zeros(int(.2*F))])
 guarda('mama_ven',habla('Ven, mi amor. Ahí hay luz.'),.7)
-guarda('mama_mano',habla('No me sueltes la mano.',1.12,.18),.6)
 guarda('mama_hola',habla('¿Hola? ¿Hay alguien?',1.1,.05,(1.8,3000,.35)),.75)
-guarda('mama_quieto',habla('Quédate aquí, mi amor. No te muevas. No tardo.',1.14,.14,(1.2,3200,.18)),.75)
 # el radio cuando Luka lo toca: la senal casi entra y se vuelve a ir
 n=int(1.7*F); q=np.arange(n)/F; y=fil(rn(n),'bandpass',[500,3600])*np.interp(q,[0,.12,.3,1.1,1.25,1.7],[.5,.10,.03,.03,.5,.4])
 y+=np.sin(2*np.pi*np.cumsum(np.interp(q,[0,.35,1.7],[1900,620,900]))/F)*np.interp(q,[0,.05,.4,.6],[0,.10,.05,0])

@@ -22,11 +22,15 @@ var cortina: Node3D
 var luz_ventana: OmniLight3D
 var _choque_silla: CollisionShape3D
 var _choque_reloj: CollisionShape3D
+var _polvos: Array[Node3D] = []
+var silla_oficina: Node3D
+var _choque_oficina: StaticBody3D
+const CORTINA_CERRADA := 2.42
 var _t := 0.0
 var _vaiven := 0.0
 const ESPEJO := Vector3(2.95, 1.50, -7.80)
-const SILLA := Vector3(-3.45, 0, -2.60)
-const RELOJ := Vector3(-5.60, 0, -1.20)
+const SILLA := Vector3(-3.45, 0, -1.62)
+const RELOJ := Vector3(-5.60, 0, -4.35)
 
 
 func _ready() -> void:
@@ -110,7 +114,7 @@ func _bano(n: Node3D) -> void:
 		for j in 2:
 			var baja := float(j)
 			st.set_uv(Vector2(k * 1.2, baja * 1.4))
-			st.add_vertex(Vector3(4.56 + sin(k * 46.0) * (0.030 + 0.022 * baja) , 2.03 - 1.62 * baja + 0.02 * sin(k * 20.0) * baja, -5.80 - k * (0.72 + 0.10 * baja)))
+			st.add_vertex(Vector3(4.56 - 0.055 * baja + sin(k * 46.0) * (0.030 + 0.022 * baja) , 2.03 - 1.62 * baja + 0.02 * sin(k * 20.0) * baja, -5.80 - k * (0.72 + 0.10 * baja)))
 	for i in m:
 		for v: int in [0, 1, 2, 1, 3, 2]:
 			st.add_index(i * 2 + v)
@@ -307,9 +311,16 @@ func _oficina(n: Node3D) -> void:
 	llave.visible = false
 	llave.rotation = Vector3(0, 0.9, PI / 2)
 	# silla de oficina
-	var s := casa._aparte("SillaOficina", Vector3(-5.42, 0, -13.05), 0.9, casa._silla)
-	s.reparent(n)
-	casa.choque(Vector3(-5.42, 0.4, -13.05), Vector3(0.38, 0.8, 0.38))
+	silla_oficina = casa._aparte("SillaOficina", Vector3(-5.42, 0, -13.05), 0.9, casa._silla)
+	silla_oficina.reparent(n)
+	_choque_oficina = StaticBody3D.new()
+	var fs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.38, 0.8, 0.38)
+	fs.shape = bs
+	_choque_oficina.add_child(fs)
+	_choque_oficina.position = Vector3(-5.42, 0.4, -13.05)
+	add_child(_choque_oficina)
 	# librero
 	var l := Vector3(-3.1, 0, -13.72)
 	for x: float in [-0.75, 0.75]:
@@ -374,6 +385,15 @@ func hacer_llave(padre: Node3D) -> void:
 		padre.add_child(d)
 
 
+## Alguien estuvo escondido aqui y salio corriendo.
+func desorden() -> void:
+	silla_oficina.position = Vector3(-4.95, 0, -13.12)
+	silla_oficina.rotation.y = 2.5
+	_choque_oficina.position = Vector3(-4.95, 0.4, -13.12)
+	if not cajon_abierto[2]:
+		mover_cajon(2)
+
+
 func mover_cajon(i: int) -> void:
 	cajon_abierto[i] = not cajon_abierto[i]
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(cajones[i], "position:x", 0.36 + (0.34 if cajon_abierto[i] else 0.0), 0.55)
@@ -382,7 +402,7 @@ func mover_cajon(i: int) -> void:
 # ---------------------------------------------------------------- cuarto de la mecedora
 
 func _vacio(n: Node3D) -> void:
-	var v := casa._aparte("VentanaSola", Vector3(-5.785, 1.62, -3.30), PI / 2, func() -> void:
+	var v := casa._aparte("VentanaSola", Vector3(-5.785, 1.62, -1.05), PI / 2, func() -> void:
 		casa.caja("luna", Vector3.ZERO, Vector3(1.5, 1.7, 0.02))
 		for s: float in [-1.0, 1.0]:
 			casa.caja("madera", Vector3(s * 0.79, 0, 0.02), Vector3(0.12, 1.95, 0.08))
@@ -390,7 +410,7 @@ func _vacio(n: Node3D) -> void:
 		casa.caja("madera", Vector3(0, 0, 0.02), Vector3(0.05, 1.75, 0.05))
 		casa.caja("madera", Vector3(0, 0.25, 0.02), Vector3(1.5, 0.05, 0.05)))
 	v.reparent(n)
-	luz_ventana = _omni(n, Vector3(-4.7, 1.8, -3.20), Color(0.45, 0.62, 0.92), 0.55, 5.2)
+	luz_ventana = _omni(n, Vector3(-4.7, 1.8, -1.10), Color(0.45, 0.62, 0.92), 0.55, 5.2)
 	_polvo(n)
 	mecedora = casa._aparte("Mecedora", SILLA, 0.0, func() -> void:
 		casa.caja("madera", Vector3(0, 0.44, 0), Vector3(0.52, 0.035, 0.48))
@@ -458,6 +478,7 @@ func _polvo(n: Node3D) -> void:
 		mi.rotation = d[3]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(mi)
+		_polvos.append(mi)
 	reloj = Reloj.new()
 	n.add_child(reloj)
 	reloj.armar(casa)
@@ -481,6 +502,17 @@ func _polvo(n: Node3D) -> void:
 	b.add_child(_choque_reloj)
 	b.position = RELOJ + Vector3(0, 1.1, 0)
 	add_child(b)
+
+
+## El mismo cuarto, la noche en que ella entro: sin polvo y con el reloj parado a las 2:51.
+func aquella_noche(si: bool) -> void:
+	vacio.visible = si
+	reloj.visible = si
+	reloj.poner(171.0)
+	reloj.anda = not si
+	luz_ventana.visible = not si
+	for m in _polvos:
+		m.visible = not si
 
 
 ## Regresa el reloj, a esta hora.
