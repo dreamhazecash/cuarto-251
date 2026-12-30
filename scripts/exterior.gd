@@ -1,6 +1,6 @@
 class_name Exterior
 extends Node3D
-## La llegada: lluvia, relampagos y la mansion como pura silueta. Solo se usa en el intro.
+## La llegada: viento, tierra seca y la mansion como pura silueta. Solo se usa en el intro.
 
 var casa: Casa
 var ambiente: Environment
@@ -22,17 +22,17 @@ func _ready() -> void:
 	_mansion()
 	_porche()
 	_camino()
-	_lluvia()
+	_hojas()
 	_rayo = DirectionalLight3D.new()
 	_rayo.light_color = Color(0.65, 0.76, 1.0)
-	_rayo.light_energy = 0.14
+	_rayo.light_energy = 0.30
 	_rayo.rotation = Vector3(-0.7, 2.6, 0)
 	add_child(_rayo)
 	var luna := OmniLight3D.new()
 	luna.light_color = Color(0.60, 0.72, 1.0)
-	luna.light_energy = 0.9
-	luna.omni_range = 9.0
-	luna.position = Vector3(1.8, 3.6, 4.6)
+	luna.light_energy = 1.7
+	luna.omni_range = 12.0
+	luna.position = Vector3(-1.9, 3.0, 3.6)
 	add_child(luna)
 
 
@@ -180,17 +180,18 @@ func _porche() -> void:
 
 
 func _camino() -> void:
-	var lodo := StandardMaterial3D.new()
-	lodo.albedo_texture = load("res://arte/texturas/techo.png")
-	lodo.normal_enabled = true
-	lodo.normal_texture = load("res://arte/texturas/techo_n.png")
-	lodo.normal_scale = 2.0
-	lodo.albedo_color = Color(0.30, 0.25, 0.20)
-	lodo.roughness = 0.32
-	lodo.uv1_scale = Vector3(16, 16, 1)
+	var tierra := StandardMaterial3D.new()
+	tierra.albedo_texture = load("res://arte/texturas/techo.png")
+	tierra.normal_enabled = true
+	tierra.normal_texture = load("res://arte/texturas/techo_n.png")
+	tierra.normal_scale = 2.0
+	tierra.albedo_color = Color(1.0, 0.86, 0.70)
+	tierra.roughness = 0.96
+	tierra.metallic_specular = 0.08
+	tierra.uv1_scale = Vector3(16, 16, 1)
 	var p := PlaneMesh.new()
 	p.size = Vector2(60, 40)
-	_malla(p, Vector3(0, 0, 8), lodo)
+	_malla(p, Vector3(0, 0, 8), tierra)
 	var barra := BoxMesh.new()
 	barra.size = Vector3(0.035, 1.25, 0.035)
 	var riel := BoxMesh.new()
@@ -232,21 +233,21 @@ func _rama(o: Vector3, d: Vector3, l: float, g: float, n: int) -> void:
 		_rama(o + d * l, (d + e * 0.95).normalized(), l * randf_range(0.55, 0.8), g * 0.62, n - 1)
 
 
-func _lluvia() -> void:
+func _hojas() -> void:
 	var q := QuadMesh.new()
-	q.size = Vector2(0.006, 0.34)
+	q.size = Vector2(0.075, 0.055)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = q
-	mm.instance_count = 650
+	mm.instance_count = 110
 	for i in mm.instance_count:
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf_range(-5, 5), randf_range(0, 7), randf_range(1.2, 15))))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf_range(-6, 6), 0.04, randf_range(2.2, 12))))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	var m := ShaderMaterial.new()
-	m.shader = load("res://scripts/lluvia.gdshader")
+	m.shader = load("res://scripts/hojas.gdshader")
 	n.material_override = m
-	n.custom_aabb = AABB(Vector3(-6, -1, -1), Vector3(12, 10, 18))
+	n.custom_aabb = AABB(Vector3(-7, -1, 1), Vector3(14, 4, 13))
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 
@@ -269,7 +270,7 @@ func relampago() -> void:
 		if not is_inside_tree():
 			return
 		ambiente.background_color = CIELO.lerp(Color(0.40, 0.48, 0.62), f)
-		_rayo.light_energy = 0.10 + 1.5 * f
+		_rayo.light_energy = 0.30 + 1.3 * f
 		_negro.albedo_color = NOCHE.lerp(Color(0.035, 0.045, 0.068), f)
 		luz_puerta.light_energy = 0.7 + 1.6 * f
 		_vidrio.material_override.albedo_color = Color(0.10, 0.135, 0.19).lerp(Color(0.5, 0.6, 0.78), f)
@@ -277,4 +278,4 @@ func relampago() -> void:
 
 
 func abrir() -> void:
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(hoja, "rotation:y", deg_to_rad(84), 2.6)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(hoja, "rotation:y", deg_to_rad(84), 4.4)

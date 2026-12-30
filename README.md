@@ -2,9 +2,9 @@
 
 Juego de terror psicológico en primera persona para celular, hecho en Godot 4.8.
 
-Luka, de 6 años, entra con su mamá a una mansión para taparse de la lluvia. Ella entra al cuarto 251 y desaparece.
+Luka, de 7 años, llega de noche con su mamá a una mansión. Ella entra al cuarto 251 y desaparece.
 
-Versión 0.11, en desarrollo.
+Versión 0.12, en desarrollo.
 
 ## Cómo abrirlo
 

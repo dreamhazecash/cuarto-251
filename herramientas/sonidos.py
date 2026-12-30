@@ -64,7 +64,6 @@ for gru in range(3):
     s+=.75
 guarda('llanto',sala(fil(ll,'lowpass',3200),2.6,2600,.6,.03),.75)
 ma=voz('¿Mamá?'); 
-guarda('luka_mama',sala(mundo(ma,lambda x,f:f*1.62,None,1.22,.16),1.4,3000,.35),.6)
 sus=mundo(lu,lambda x,f:f*0,[(0,0.),(corte,.55),(1,.75)],1.05,1.); sus=norm(sus*np.interp(np.linspace(0,1,len(sus)),[0,.1,.9,1],[.4,1,1,0]))
 guarda('susurro',sala(fil(sus,'highpass',500),1.0,5000,.25),.7)
 # ---- radio
@@ -93,8 +92,6 @@ def cruje(d,f1,f2,den):
     return y
 for s in(4.2,11.5,17.8): pon(am,norm(sala(cruje(rng.uniform(.5,1.),rng.uniform(280,480),620,60),1.8,2200,.8))*.09,s)
 # (sin sonido de fondo: la casa es muda)
-guarda('rechinido',sala(cruje(1.9,420,980,115),1.8,4000,.45),.75)
-guarda('puerta_ropero',np.concatenate([sala(cruje(.55,360,640,80),.7,3000,.3)[:int(.75*F)],fil(rn(.25*F),'lowpass',420)*env(.25*F,.001,.045)*4]),.7)
 def paso(gr,cr):
     n=int(.5*F);q=np.arange(n)/F; y=np.sin(2*np.pi*(gr*q-14*q*q))*np.exp(-q*17)+.5*fil(rn(n),'lowpass',gr*7)*np.exp(-q*42)*3+.08*fil(rn(n),'highpass',1500)*np.exp(-q*110)
     if cr: pon(y,norm(cruje(.28,rng.uniform(220,400),520,70))*cr,.05)
@@ -115,31 +112,14 @@ for f0 in(233,247.5,262,349,371): go+=.055*np.sin(2*np.pi*f0*q*(1-.012*q)+3*np.s
 guarda('golpe',go*np.interp(q,[0,3.5,4.5],[1,1,0]),.9)
 # ---- intro
 rng=np.random.default_rng(12)
-def lluvia(n,b):
-    x=fil(fil(rn(n),'highpass',500),'lowpass',7500)*.16*(1+.25*cafe(n))
-    for k in rng.integers(0,int(n)-900,int(n/F*b)): m=rng.integers(150,700); x[k:k+m]+=np.sin(2*np.pi*rng.uniform(900,3800)*np.arange(m)/F)*np.exp(-np.arange(m)/(m*.18))*rng.uniform(.05,.28)
-    return x+.10*norm(fil(cafe(n),'lowpass',260))
-x=lluvia(9.5*F,55); guarda('lluvia',bucle(x),.55)
-guarda('lluvia_dentro',bucle(fil(fil(lluvia(9.5*F,30),'lowpass',620),'lowpass',900)),.5)
-n=int(4.6*F); q=np.arange(n)/F
-rev=np.interp(q,[0,1.2,1.5,2.0,2.3,2.9,3.3,3.9],[27,26,17,24,12,17,7,3]); fa=2*np.pi*np.cumsum(rev)/F
-mo=np.tanh(3*(np.sin(fa)+.6*np.sin(2*fa+.4)+.4*np.sin(3*fa+1)+.3*np.sin(5.03*fa)))*np.interp(q,[0,.3,1.3,3.3,3.9,4.6],[0,1,.9,.7,0,0])
-mo=fil(mo,'lowpass',420)+.15*fil(rn(n),'bandpass',[200,1500])*(1+np.sin(fa))*np.interp(q,[0,.3,3,3.8],[0,1,.6,0])
-for k in range(5): pon(mo,np.sin(2*np.pi*2300*np.arange(3000)/F)*np.exp(-np.arange(3000)/500)*.12,3.75+k*.13)
-guarda('motor',mo,.7)
-def carro(): 
-    m=int(.6*F);z=np.arange(m)/F; return np.sin(2*np.pi*(88*z-60*z*z))*np.exp(-z*16)+.6*fil(rn(m),'lowpass',900)*np.exp(-z*32)*2+.12*fil(rn(m),'highpass',2200)*np.exp(-z*70)
-y=np.zeros(int(1.9*F)); pon(y,carro(),0); pon(y,carro()*.75,.85); guarda('puertas_carro',sala(y,.5,2500,.2),.7)
 n=int(6.5*F); q=np.arange(n)/F
 tr=fil(cafe(n),'bandpass',[28,240])*np.exp(-q*.75)*(1+.8*np.sin(2*np.pi*np.cumsum(2.2+1.5*cafe(n))/F))+.5*norm(fil(rn(n),'bandpass',[80,900]))*np.exp(-q*4.5)*.6
 guarda('trueno',np.tanh(norm(tr)*2.2)*np.minimum(q/.02,1)*np.interp(q,[0,5,6.5],[1,1,0]),.85)
 def golpe_madera(a,b,l): m=int(l*F);z=np.arange(m)/F; return np.sin(2*np.pi*a*z)*np.exp(-z*b)+.7*np.sin(2*np.pi*a*2.7*z)*np.exp(-z*b*1.6)+.5*fil(rn(m),'lowpass',1600)*np.exp(-z*b*3)
 y=golpe_madera(62,11,.9); pon(y,golpe_madera(140,30,.3)*.5,.07); guarda('portazo',sala(np.tanh(y*1.8),2.4,2600,.45),.95)
-y=np.zeros(int(1.7*F)); [pon(y,golpe_madera(185,34,.3)*a,s_) for s_,a in((0,.8),(.42,1),(.84,.9))]; guarda('toquidos',sala(y,1.6,2200,.4),.75)
 def habla(txt,rit=1.08,asp=.10,cuarto=None):
     v=voz(txt); v=mundo(v,lambda x,f:190+(f-np.median(f[f>0]))*.8 if (f>0).any() else f,[(0,0.),(1,len(v)/F*rit)],1.02,asp); v=fil(v,'highpass',130)
     return sala(v,*cuarto) if cuarto else np.concatenate([v,np.zeros(int(.2*F))])
-guarda('mama_ven',habla('Ven, mi amor. Ahí hay luz.'),.7)
 guarda('mama_hola',habla('¿Hola? ¿Hay alguien?',1.1,.05,(1.8,3000,.35)),.75)
 # el radio cuando Luka lo toca: la senal casi entra y se vuelve a ir
 n=int(1.7*F); q=np.arange(n)/F; y=fil(rn(n),'bandpass',[500,3600])*np.interp(q,[0,.12,.3,1.1,1.25,1.7],[.5,.10,.03,.03,.5,.4])

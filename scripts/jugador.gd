@@ -34,6 +34,9 @@ var destino := Vector3.ZERO
 var paso_guiado := 1.15
 var tiene_linterna := true
 var _saca := 1.0
+var suelo := ""          # "tierra" en el camino de la entrada
+var _tierra: Array[AudioStreamPlayer] = []
+var _negrura := 0.0     # escondido y sin lampara no se ilumina nada
 var _libre := Vector2.ZERO
 
 
@@ -77,6 +80,12 @@ func _ready() -> void:
 		a.volume_db = -15
 		add_child(a)
 		_pasos.append(a)
+	for i in 6:
+		var a := AudioStreamPlayer.new()
+		a.stream = load("res://arte/sonidos/tierra%d.ogg" % (i + 1))
+		a.volume_db = -8
+		add_child(a)
+		_tierra.append(a)
 
 
 func mirar(d: Vector2) -> void:
@@ -137,7 +146,12 @@ func _physics_process(dt: float) -> void:
 	var antes := int(_paso)
 	_paso += v * dt * 1.55
 	if int(_paso) != antes and v > 0.4:
-		_pasos[randi() % 3].play()
+		if suelo == "tierra" and global_position.z > 2.0:
+			var a := _tierra[randi() % 6]
+			a.pitch_scale = randf_range(1.14, 1.26)  # pies mas chicos
+			a.play()
+		else:
+			_pasos[randi() % 3].play()
 
 
 func _process(dt: float) -> void:
@@ -163,4 +177,5 @@ func _process(dt: float) -> void:
 	luz.light_energy = 7.0 * f * (1.0 - 0.72 * _encoge)
 	luz.visible = f > 0.01
 	luz.rotation = Vector3(tiembla.y * 5.0 + resp * 1.5 + _vaiven.y * 0.8, tiembla.x * 5.0 + _vaiven.x * 0.9, 0)
-	relleno.light_energy = 0.20 + 0.14 * f + 0.16 * (1.0 - _saca)
+	_negrura = move_toward(_negrura, 1.0 if escondido and tiene_linterna and parpadeo < 0.05 else 0.0, dt * 0.9)
+	relleno.light_energy = (0.20 + 0.14 * f + 0.16 * (1.0 - _saca)) * (1.0 - 0.85 * _negrura)

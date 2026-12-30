@@ -18,6 +18,7 @@ var antena_puesta: Node3D
 var tocon: MeshInstance3D
 var foco_radio: OmniLight3D
 var sombra: Node3D
+var resto: OmniLight3D      # lo unico que se distingue del pasillo cuando todo se apaga
 var cuartos: Cuartos
 var oso: Node3D
 var puertas := {}
@@ -31,7 +32,6 @@ var _humo: ShaderMaterial
 var hoja_izq: Node3D
 var hoja_der: Node3D
 var lampara: OmniLight3D
-var luz_puerta: OmniLight3D
 var puerta_251: Node3D
 var luz_251: OmniLight3D
 var linterna_piso: Node3D
@@ -703,7 +703,6 @@ func _cuarto_250() -> void:
 	s.position.y = 0.21
 	choque(Vector3(3.2, 0.3, -8.45), Vector3(0.5, 0.6, 0.7))
 	_lamina("retrato3", Vector3(2.4, 1.75, -8.095), PI, Vector2(0.48, 0.64))
-	luz_puerta = _omni(Vector3(0.2, 1.9, -10.2), Color(0.62, 0.68, 0.85), 0.0, 5.0)
 
 
 func _pasillo() -> void:
@@ -728,21 +727,31 @@ func _pasillo() -> void:
 	pan.name = "Pantalla"
 	lampara = _omni(Vector3(0.70, 2.0, -1.0), Color(1.0, 0.58, 0.26), 0.75, 5.0)
 	lampara.set_meta("pantalla", mp)
-	# una sombra con forma de alguien. Nunca se ve bien.
+	resto = _omni(Vector3(-0.55, 1.15, -3.2), Color(0.62, 0.50, 0.42), 0.0, 1.75)
+	resto.light_specular = 0.0
+	resto.visible = false
+	# algo sin forma. Se nota solo porque tapa lo poco que se distingue
 	sombra = Node3D.new()
 	add_child(sombra)
 	_humo = ShaderMaterial.new()
-	_humo.shader = load("res://scripts/humo.gdshader")
-	modelo(sombra, "mama_cuerpo", _humo)
-	modelo(sombra, "mama_brazo", _humo).position = Vector3(-0.172, 1.305, 0.005)
-	var b := modelo(sombra, "mama_brazo", _humo)
-	b.position = Vector3(0.135, 1.305, 0.005)
-	for x: float in [-0.075, 0.075]:
-		modelo(sombra, "mama_pierna", _humo).position = Vector3(x, 0.888, 0.01)
+	_humo.shader = load("res://scripts/bulto.gdshader")
+	var bola := SphereMesh.new()
+	bola.radius = 1.0
+	bola.height = 2.0
+	bola.radial_segments = 40
+	bola.rings = 28
+	var monton := MeshInstance3D.new()
+	monton.mesh = bola
+	monton.material_override = _humo
+	monton.scale = Vector3(0.36, 0.78, 0.40)
+	monton.position.y = 0.62
+	monton.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	monton.extra_cull_margin = 1.0
+	sombra.add_child(monton)
 	sombra.visible = false
 
 
-## Por debajo de la puerta de entrada se mete la luz de la tormenta.
+## Por debajo de la puerta de entrada se mete la luz de los relampagos.
 func _rendija() -> void:
 	var q := PlaneMesh.new()
 	q.size = Vector2(0.94, 0.62)
@@ -756,7 +765,7 @@ func _rendija() -> void:
 	add_child(mi)
 
 
-## Pisadas mojadas. Cada una: [x, z, hacia donde ve (0 = al fondo), largo, izquierda]
+## Pisadas de tierra. Cada una: [x, z, hacia donde ve (0 = al fondo), largo, izquierda]
 func _pisadas(lista: Array) -> Node3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -773,8 +782,8 @@ func _pisadas(lista: Array) -> Node3D:
 	m.albedo_texture = load("res://arte/texturas/pisada.png")
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = Color(1, 1, 1, 0.80)
-	m.roughness = 0.10
-	m.metallic_specular = 0.9
+	m.roughness = 0.95
+	m.metallic_specular = 0.1
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -813,11 +822,10 @@ func _huellas() -> void:
 	huellas_nino.visible = false
 
 
-## Alguien pasa por el pasillo, despacio. Es apenas mas negro que lo oscuro.
+## Cruza el pasillo a jalones, al ritmo de lo que se oye arrastrar. Sin luz.
 func cruza_pasillo(desde: float, hasta: float, segundos: float) -> void:
+	const JALONES := [[0.1, 1.8, 0.26], [2.35, 4.45, 0.34], [5.05, 6.55, 0.22], [6.95, 8.25, 0.18]]
 	sombra.position = Vector3(-0.10, 0, desde)
-	sombra.rotation = Vector3(0, 0.0 if hasta < desde else PI, 0)
-	_humo.set_shader_parameter("piso", -0.9)
 	sombra_fuerza(1.0)
 	var t := 0.0
 	while t < segundos and sombra.visible:
@@ -825,15 +833,14 @@ func cruza_pasillo(desde: float, hasta: float, segundos: float) -> void:
 		if get_tree().paused:
 			continue
 		t += get_process_delta_time()
-		sombra.position.z = lerpf(desde, hasta, t / segundos)
-		for i in 2:
-			sombra.get_child(3 + i).rotation.x = sin(t * PI + PI * i) * 0.36
+		var k := 0.0
+		for j: Array in JALONES:
+			k += j[2] * smoothstep(j[0], j[1], t)
+		sombra.position.z = lerpf(desde, hasta, k)
 	sombra_fuerza(0.0)
 
 
 func sombra_fuerza(f: float) -> void:
-	if f <= 0.0:
-		_humo.set_shader_parameter("piso", 0.05)
 	sombra.visible = f > 0.0
 	_humo.set_shader_parameter("fuerza", f)
 

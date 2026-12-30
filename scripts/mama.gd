@@ -2,6 +2,7 @@ class_name Mama
 extends Node3D
 ## La mama de Luka. Solo se ve su sombra. Camina hacia -Z.
 
+signal pisa  # cada vez que un pie llega al suelo
 var material: ShaderMaterial
 var mano: Node3D           # su mano derecha
 var _cuerpo: Node3D
@@ -12,6 +13,8 @@ var _piernas: Array[Node3D] = []
 var _fase := 0.0
 var _vel := 0.0
 var _antes := Vector3.ZERO
+var _sube := 0.0  # la mano, para tocar la puerta
+var _pega := 0.0
 const HOMBRO := Vector3(0.172, 1.305, 0.005)
 const MUNECA := Vector3(-0.011, -0.045, -0.140)
 
@@ -64,7 +67,10 @@ func _process(dt: float) -> void:
 	_antes = global_position
 	v.y = 0.0
 	_vel = lerpf(_vel, minf(v.length() / maxf(dt, 0.001), 2.1), minf(1.0, dt * 8.0))
+	var pie := floori((_fase - PI / 2) / PI)
 	_fase += _vel * dt * 4.6
+	if floori((_fase - PI / 2) / PI) != pie and _vel > 0.35:
+		pisa.emit()
 	var k := clampf(_vel / 1.1, 0.0, 1.0)
 	for i in 2:
 		_piernas[i].rotation.x = sin(_fase + PI * i) * 0.40 * k
@@ -73,6 +79,9 @@ func _process(dt: float) -> void:
 	_brazo.rotation.x = sin(_fase) * 0.42 * k
 	# la mano cuelga a su lado
 	var t := Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 - sin(_fase) * 0.35 * k, 0, 0)), Vector3(0.215, 0.60, -0.02 - sin(_fase) * 0.20 * k))
+	if _sube > 0.0:
+		t.origin = t.origin.lerp(Vector3(0.17, 1.40, -0.30 - 0.07 * _pega), _sube)
+		t.basis = Basis.from_euler(Vector3(lerpf(PI / 2 + 0.12, -PI / 2 + 0.30, _sube), 0, 0))
 	mano.transform = t
 	var h := _cuerpo.transform * HOMBRO
 	var m := t * MUNECA
@@ -81,6 +90,17 @@ func _process(dt: float) -> void:
 	codo += Vector3(0.35, -0.55, 0.75).normalized() * falta
 	_une(_manga_a, h, codo)
 	_une(_manga_b, codo, m)
+
+
+## Levanta la mano y toca.
+func tocar_puerta() -> void:
+	var t := create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(self, "_sube", 1.0, 0.42)
+	for i in 5:
+		t.tween_property(self, "_pega", 1.0, 0.065)
+		t.tween_property(self, "_pega", 0.0, 0.165)
+	t.tween_interval(0.5)
+	t.tween_property(self, "_sube", 0.0, 0.8)
 
 
 ## Gira para ver hacia un punto.

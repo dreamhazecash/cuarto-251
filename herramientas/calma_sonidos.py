@@ -1,7 +1,7 @@
 # Puertas que no abren (grabacion propia), voces provisionales del inicio, la cortina y el nino que corre.
 import os; D_=os.path.dirname(os.path.abspath(__file__)); T=open(os.path.join(D_,'sonidos.py')).read(); exec(T.split('# ---- voces')[0])
 exec('def golpe_madera'+T.split('def golpe_madera')[1].split('\n')[0])
-exec('def habla'+T.split('def habla')[1].split("\nguarda('mama_ven'")[0])
+exec('def habla'+T.split('def habla')[1].split("\nguarda('mama_hola'")[0])
 import scipy.io.wavfile as wv
 rng=np.random.default_rng(311)
 # --- la manija y los jalones: menos retumbo y un poco de pasillo
