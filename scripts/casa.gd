@@ -408,7 +408,8 @@ func _puertas() -> void:
 
 
 ## Abre o cierra. Mientras gira no estorba, para no empujar a Luka.
-func mover_puerta(k: String, abrir: bool, s := 1.1) -> void:
+## Con el nombre de un rechinido, se mueve junto con el.
+func mover_puerta(k: String, abrir: bool, s := 1.1, rechinido := "") -> void:
 	var p: Dictionary = puertas[k]
 	if p.mueve or p.abierta == abrir:
 		return
@@ -417,8 +418,13 @@ func mover_puerta(k: String, abrir: bool, s := 1.1) -> void:
 	ver_cuarto(k, true)
 	var f: CollisionShape3D = p.nodo.get_meta("choque")
 	f.set_deferred("disabled", true)
-	var t := create_tween().set_trans(Tween.TRANS_SINE)
-	t.tween_property(p.nodo, "rotation:y", deg_to_rad(PUERTAS[k][2 if abrir else 1]), s)
+	var hasta := deg_to_rad(PUERTAS[k][2 if abrir else 1])
+	var t: Tween
+	if rechinido != "":
+		t = Ritmo.mueve(p.nodo, hasta, rechinido)
+	else:
+		t = create_tween().set_trans(Tween.TRANS_SINE)
+		t.tween_property(p.nodo, "rotation:y", hasta, s)
 	await t.finished
 	p.mueve = false
 

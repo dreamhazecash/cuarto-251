@@ -4,7 +4,7 @@ extends Control
 
 signal termino
 
-const TEXTO := "Fíjate bien. Algo puede verse diferente.\nToca un objeto para agarrarlo.\nResuelve los acertijos.\nSi oyes pasos o tu lámpara falla, escóndete:\nen el clóset, en el escritorio o debajo de la cama.\nNo salgas hasta que haya silencio."
+const TEXTO := "Fíjate bien. Algo puede verse diferente.\nToca un objeto para agarrarlo.\nResuelve los acertijos.\nSi oyes pasos o tu lámpara falla, escóndete donde puedas:\ncamas, armarios, escritorios... No siempre habrá uno cerca.\nNo salgas hasta que haya silencio."
 
 var desde_pausa := false
 var _t := 0.0

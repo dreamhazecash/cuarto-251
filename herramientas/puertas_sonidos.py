@@ -24,7 +24,6 @@ for n,a,b in(('azota_251',8.80,10.35),('azota_bano',4.86,6.20),('azota_final',1.
 # --- rechinidos
 r=fil(lee_('rechinido')[int(.26*F):int(2.92*F)],'highpass',110); r=orilla(r,.04,.12); r/=abs(r).max()
 guarda('rechina_251',sala(orilla(nv(r,.76),.10,.35),1.2,2800,.22),.80)              # el 251, pesada
-guarda('rechina_251b',sala(orilla(nv(r[int(.30*F):],.62),.15,.6),1.3,2500,.26),.80) # la misma, cerrandose despacio
 guarda('rechina_mucho',orilla(r,.03,.10),.80)                                       # el radio: tal cual
 guarda('rechina_menos',corta(r,.95,2.15,.10,.35),.62)                               # el bano
 guarda('rechina_poco1',corta(r,1.55,2.10,.12,.25),.40); guarda('rechina_poco2',corta(r,.62,1.05,.10,.22),.40); guarda('rechina_poco3',corta(r,2.05,2.58,.12,.25),.40)

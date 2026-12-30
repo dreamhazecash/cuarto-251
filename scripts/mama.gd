@@ -13,8 +13,11 @@ var _piernas: Array[Node3D] = []
 var _fase := 0.0
 var _vel := 0.0
 var _antes := Vector3.ZERO
+var _camina: Tween
 var _sube := 0.0  # la mano, para tocar la puerta
 var _pega := 0.0
+var _donde := Vector3(0.17, 1.40, -0.30)  # hasta donde levanta la mano
+var _gira := -PI / 2 + 0.30
 const HOMBRO := Vector3(0.172, 1.305, 0.005)
 const MUNECA := Vector3(-0.011, -0.045, -0.140)
 
@@ -80,8 +83,8 @@ func _process(dt: float) -> void:
 	# la mano cuelga a su lado
 	var t := Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 - sin(_fase) * 0.35 * k, 0, 0)), Vector3(0.215, 0.60, -0.02 - sin(_fase) * 0.20 * k))
 	if _sube > 0.0:
-		t.origin = t.origin.lerp(Vector3(0.17, 1.40, -0.30 - 0.07 * _pega), _sube)
-		t.basis = Basis.from_euler(Vector3(lerpf(PI / 2 + 0.12, -PI / 2 + 0.30, _sube), 0, 0))
+		t.origin = t.origin.lerp(_donde + Vector3(0, 0, -0.07 * _pega), _sube)
+		t.basis = Basis.from_euler(Vector3(lerpf(PI / 2 + 0.12, _gira, _sube), 0, 0))
 	mano.transform = t
 	var h := _cuerpo.transform * HOMBRO
 	var m := t * MUNECA
@@ -103,6 +106,17 @@ func tocar_puerta() -> void:
 	t.tween_property(self, "_sube", 0.0, 0.8)
 
 
+## Agarra la manija y empuja. No toca.
+func agarrar_manija() -> void:
+	_donde = Vector3(0.17, 1.05, -0.36)
+	_gira = 0.12
+	var t := create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(self, "_sube", 1.0, 0.65)
+	t.tween_interval(0.75)
+	t.tween_property(self, "_donde", Vector3(0.15, 1.02, -0.50), 0.8)
+	t.tween_property(self, "_sube", 0.0, 1.0)
+
+
 ## Gira para ver hacia un punto.
 func ver(p: Vector3, s := 0.8) -> void:
 	var d := p - global_position
@@ -111,6 +125,13 @@ func ver(p: Vector3, s := 0.8) -> void:
 
 
 func ir(p: Vector3, s: float) -> void:
-	var t := create_tween().set_trans(Tween.TRANS_SINE)
-	t.tween_property(self, "global_position", p, s)
-	await t.finished
+	quieta()
+	_camina = create_tween().set_trans(Tween.TRANS_SINE)
+	_camina.tween_property(self, "global_position", p, s)
+	await _camina.finished
+
+
+## Deja de caminar. Hace falta antes de ponerla en otro lado.
+func quieta() -> void:
+	if _camina:
+		_camina.kill()

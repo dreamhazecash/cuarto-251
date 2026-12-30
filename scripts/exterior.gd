@@ -259,4 +259,4 @@ func relampago() -> void:
 
 
 func abrir() -> void:
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(hoja, "rotation:y", deg_to_rad(84), 4.4)
+	Ritmo.mueve(hoja, deg_to_rad(84), "puerta_casa")
