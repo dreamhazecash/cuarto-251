@@ -5,11 +5,8 @@ extends Node3D
 var casa: Casa
 var ambiente: Environment
 var hoja: Node3D
-var luz_puerta: OmniLight3D
 var _negro: StandardMaterial3D
 var _rayo: DirectionalLight3D
-var _vidrio: MeshInstance3D
-var recibidor: Node3D
 const NOCHE := Color(0.012, 0.016, 0.026)
 const CIELO := Color(0.075, 0.092, 0.130)
 
@@ -90,7 +87,7 @@ func _ventana(x: float, y: float, z: float, w: float, h: float, f: float) -> voi
 
 func _mansion() -> void:
 	# demasiados techos, demasiadas torres: una casa que nunca se termino
-	# el centro va hueco: ahi esta el recibidor
+	# el centro va hueco: ahi esta la entrada
 	_bloque(-2.95, -3.6, 3.1, 5.2)
 	_bloque(2.95, -3.6, 3.1, 5.2)
 	var alto := BoxMesh.new()
@@ -147,36 +144,22 @@ func _porche() -> void:
 	casa._hoja("")
 	casa._soltar(hoja)
 	casa._acum = antes
-	# la entrada: un recibidor a oscuras; solo una ventana al fondo
-	antes = casa._acum
-	casa._acum = {}
-	casa.caja("piso", Vector3(0, 0.40, -5.0), Vector3(2.6, 0.10, 6.4))
-	casa.caja("techo", Vector3(0, 3.3, -5.0), Vector3(2.6, 0.10, 6.4))
-	for s: float in [-1.0, 1.0]:
-		casa.caja("papel", Vector3(s * 1.25, 1.9, -5.0), Vector3(0.1, 3.0, 6.4))
-		casa.caja("madera", Vector3(s * 1.21, 0.86, -5.0), Vector3(0.08, 0.84, 6.4))
-	casa.caja("papel", Vector3(0, 1.9, -8.2), Vector3(2.6, 3.0, 0.1))
-	for x: float in [-0.52, 0.0, 0.52]:
-		casa.caja("madera", Vector3(x, 1.95, -8.08), Vector3(0.07, 1.7, 0.08))
-	for y: float in [1.1, 1.9, 2.8]:
-		casa.caja("madera", Vector3(0, y, -8.08), Vector3(1.12, 0.07, 0.08))
-	recibidor = Node3D.new()
-	add_child(recibidor)
-	casa._soltar(recibidor)
-	casa._acum = antes
+	# adentro no se ve nada: negro
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(0.10, 0.135, 0.19)
+	m.albedo_color = Color.BLACK
 	m.disable_fog = true
-	var q := QuadMesh.new()
-	q.size = Vector2(1.04, 1.7)
-	_vidrio = _malla(q, Vector3(0, 1.95, -8.12), m)
-	luz_puerta = OmniLight3D.new()
-	luz_puerta.light_color = Color(0.55, 0.70, 1.0)
-	luz_puerta.light_energy = 0.7
-	luz_puerta.omni_range = 6.5
-	luz_puerta.position = Vector3(0, 2.0, -7.2)
-	add_child(luz_puerta)
+	var fondo := QuadMesh.new()
+	fondo.size = Vector2(2.4, 3.0)
+	_malla(fondo, Vector3(0, 1.9, -4.6), m)
+	var lado := QuadMesh.new()
+	lado.size = Vector2(2.8, 3.0)
+	for x: float in [-1.0, 1.0]:
+		_malla(lado, Vector3(x * 1.2, 1.9, -3.25), m, Vector3(0, -x * PI / 2, 0))
+	var piso := QuadMesh.new()
+	piso.size = Vector2(2.4, 2.75)
+	_malla(piso, Vector3(0, 0.452, -3.25), m, Vector3(-PI / 2, 0, 0))
+	_malla(piso, Vector3(0, 3.35, -3.25), m, Vector3(PI / 2, 0, 0))
 
 
 func _camino() -> void:
@@ -272,8 +255,6 @@ func relampago() -> void:
 		ambiente.background_color = CIELO.lerp(Color(0.40, 0.48, 0.62), f)
 		_rayo.light_energy = 0.30 + 1.3 * f
 		_negro.albedo_color = NOCHE.lerp(Color(0.035, 0.045, 0.068), f)
-		luz_puerta.light_energy = 0.7 + 1.6 * f
-		_vidrio.material_override.albedo_color = Color(0.10, 0.135, 0.19).lerp(Color(0.5, 0.6, 0.78), f)
 		await get_tree().create_timer(0.07, false).timeout
 
 

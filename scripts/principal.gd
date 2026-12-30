@@ -395,6 +395,8 @@ func _intro() -> void:
 	await esperar(5.6)
 	jugador.paso_guiado = 0.95
 	mama.ir(Vector3(59.95, 0.45, -3.3), 2.6)
+	# lo negro se la traga
+	create_tween().tween_method(func(f: float) -> void: mama.material.set_shader_parameter("fuerza", f), 0.07, 0.0, 1.6)
 	await esperar(0.9)
 	jugador.destino = Vector3(60.12, 0.45, -1.3)
 	await esperar(0.8)
@@ -412,9 +414,14 @@ func _intro() -> void:
 	jugador.position = Vector3(0.45, 0, 0.45)
 	jugador.destino = jugador.position
 	mama.position = _junto(-0.40, 1.20)
-	await esperar(0.7)
-	await fundir(0.0, 1.4)
-	await esperar(1.5)
+	_lamp = 0.0
+	await esperar(1.2)
+	fundir(0.0, 1.0)
+	# aparecen poco a poco, con apenas luz
+	var sube := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	sube.tween_property(self, "_lamp", 0.45, 4.5)
+	await sube.finished
+	await esperar(0.6)
 	# se cierra sola. No se azota, pero se oye bien claro
 	tocar("cierra1", 5, Vector3(0, 1.2, 1.4), 5.0)
 	viento.stop()  # y se acaba todo ruido

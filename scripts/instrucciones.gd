@@ -26,7 +26,7 @@ func _ready() -> void:
 	add_child(fondo)
 	_letra = _renglones(TEXTO, 50, 0.03, 0.72)
 	_letra.add_theme_constant_override("line_spacing", 5)
-	_grande = _renglones("SOBREVIVE", 128, 0.70, 0.98)
+	_grande = _renglones("NO ESTÁS SOLO", 128, 0.70, 0.98)
 	_grande.modulate.a = 0.0
 	var sombra := ColorRect.new()
 	sombra.set_anchors_preset(Control.PRESET_FULL_RECT)
