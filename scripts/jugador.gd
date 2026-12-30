@@ -32,6 +32,7 @@ var alcanza := 0.0  # la mano vacia que toca algo
 var _toca: Node3D
 var _pasos: Array[AudioStreamPlayer] = []
 var centro_escondite := 0.0
+var abre_escondite := 0.35
 var _encoge := 0.0
 # intro: su mama lo lleva de la mano
 var guiado := false
@@ -128,8 +129,8 @@ func _manos() -> void:
 			h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_toca = Node3D.new()
 	camara.add_child(_toca)
-	casa.modelo(_toca, "mano_izq_suelta", piel)
-	casa.modelo(_toca, "manga_toma", pijama)
+	casa.modelo(_toca, "mano_izq_alcanza", piel)
+	casa.modelo(_toca, "manga_alcanza", pijama)
 	_toca.visible = false
 	manos_juntas = Node3D.new()
 	camara.add_child(manos_juntas)
@@ -154,8 +155,8 @@ func mirar(d: Vector2) -> void:
 	var s := 0.0036
 	_vaiven += d * 0.0006
 	if escondido:
-		rotation.y = clampf(rotation.y - d.x * s * 0.4, centro_escondite - 0.30, centro_escondite + 0.30)
-		camara.rotation.x = clampf(camara.rotation.x - d.y * s * 0.4, -0.25, 0.2)
+		rotation.y = clampf(rotation.y - d.x * s * 0.4, centro_escondite - abre_escondite, centro_escondite + abre_escondite)
+		camara.rotation.x = clampf(camara.rotation.x - d.y * s * 0.4, -0.25, 0.3)
 		return
 	rotation.y -= d.x * s
 	camara.rotation.x = clampf(camara.rotation.x - d.y * s, -1.15, 1.0)
@@ -247,7 +248,7 @@ func _process(dt: float) -> void:
 	mano_izq.visible = _izq_y > -0.40
 	_toca.visible = alcanza > 0.01
 	_toca.position = Vector3(-0.16, -0.46, -0.32).lerp(alcanza_a, alcanza) + tiembla
-	_toca.rotation = Vector3(0.45, -0.25, 0.10)
+	_toca.rotation = Vector3(0.22, -0.20, -0.18)
 	_saca = move_toward(_saca, 1.0 if tiene_linterna else 0.0, dt * 1.8)
 	mano_der.visible = not escondido and _saca > 0.01
 	mano_der.position.y -= 0.30 * (1.0 - smoothstep(0.0, 1.0, _saca))

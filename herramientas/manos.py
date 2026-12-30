@@ -92,13 +92,13 @@ def guarda(n,v,nn,u,t,c=None):
         for a in nn: o.write('vn %.3f %.3f %.3f\n'%tuple(a))
         for a in t+1: o.write('f %d/%d/%d %d/%d/%d %d/%d/%d\n'%(a[0],a[0],a[0],a[1],a[1],a[1],a[2],a[2],a[2]))
     print(n,len(t))
-def manga(n,p0,d0,d1,l,r0,r1,esp):
+def manga(n,p0,d0,d1,l,r0,r1,esp,dobla=2.6):
     """manga que nace en la muneca, arranca hacia d0 y dobla hacia d1"""
     d0,d1=d0/np.linalg.norm(d0),d1/np.linalg.norm(d1); m,s=30,28; c=[]; p=p0.copy()
     hs=np.linspace(0,1,m); pts=[];D=[]
     for h in hs:
-        d=d0+(d1-d0)*min(1,h*2.6); d/=np.linalg.norm(d); D.append(d); pts.append(p.copy()); p=p+d*l/(m-1)
-    a=np.cross(D[0],[0,0,1.]); a/=np.linalg.norm(a); v=[];u=[];t=[]
+        d=d0+(d1-d0)*min(1,h*dobla); d/=np.linalg.norm(d); D.append(d); pts.append(p.copy()); p=p+d*l/(m-1)
+    a=np.cross(D[0],[0,0,1.] if abs(D[0][2])<.95 else [1.,0,0]); a/=np.linalg.norm(a); v=[];u=[];t=[]
     an=np.linspace(0,2*np.pi,s+1)
     perf=[(0,-.0035,.010),(0,-.0030,0)]+[(i,0,0) for i in range(m)]
     for i,dr,off in perf:
@@ -131,16 +131,22 @@ def exporta(n,h,c,Rm,esc,esp,cara=1):
 if __name__=='__main__':
     N_=.74  # escala de mano de un nino de 6
     muneca=lambda c,Rm,e,y=.050:((np.array([.036,y,.010])-c)@Rm.T)*e
+    # las que agarran cosas: palma hacia el centro, pulgar arriba y muneca atras
     for n,m,r,phi,perp,brazo,esp in(
-        ('mano_der','manga_der',.0150,.62,(.90,-.42),(.42,-.50,.74),0),
-        ('mano_izq','manga_izq',.0042,.55,(.90,-.42),(.42,-.50,.74),1),
+        ('mano_der','manga_der',.0150,.90,(.62,.78),(.12,-.86,.50),0),
+        ('mano_izq','manga_izq',.0042,.90,(.62,.78),(.20,-.76,.60),1),
         ('mano_izq_toma','manga_toma',.0135,.55,(.80,-.60),(.30,-.75,.55),1)):
         h,c,ax=agarra(r,phi,N_); Rm=marco(ax,perp); exporta(n,h,c,Rm,N_,esp)
         if n=='mano_izq_toma':  # la misma mano, ya suelta
             h2={}
             for f,a in(('index',(.18,.38,.22)),('middle',(.26,.45,.26)),('ring',(.34,.52,.30)),('pinky',(.42,.56,.32))): h2.update(dedo(f,a,{'index':-.08,'pinky':.12}.get(f,0)))
             h2.update(pulgar((.10,0,.12,.15))); exporta('mano_izq_suelta',h2,c,Rm,N_,esp)
-        manga(m,muneca(c,Rm,N_),Rm@np.array([0,1.,0]),np.array(brazo,float),.34,.0275,.048,esp)
+        manga(m,muneca(c,Rm,N_),Rm@np.array([0,1.,0]),np.array(brazo,float),.34,.0275,.048 if n=='mano_izq_toma' else .042,esp,2.6 if n=='mano_izq_toma' else 7.)
+    # mano que se estira para tocar: dedos al frente, palma abajo, pulgar hacia el centro
+    h2={}
+    for f,a in(('index',(.05,.16,.10)),('middle',(.16,.30,.16)),('ring',(.24,.40,.22)),('pinky',(.28,.46,.26))): h2.update(dedo(f,a,{'index':-.05,'pinky':.12}.get(f,0)))
+    h2.update(pulgar((-.05,0,.10,.12))); Rm=np.array([[0,0,1.],[1,0,0],[0,1,0]]); c=np.array([.012,-.024,.012])
+    exporta('mano_izq_alcanza',h2,c,Rm,N_,1); manga('manga_alcanza',muneca(c,Rm,N_),np.array([0,0,1.]),np.array([.10,-.50,.86]),.34,.0275,.048,1)
     # mano de ella: relajada, dos dedos juntos en el eje para que el los agarre
     h={}
     for f,a,ab in(('index',(.16,.16,.10),.0),('middle',(.14,.18,.12),.05),('ring',(.62,.85,.45),.05),('pinky',(.78,.95,.5),.08)): h.update(dedo(f,a,ab))

@@ -16,6 +16,7 @@ var espejo: Node3D
 var vidrios: Node3D
 var sangre: Node3D
 var chorro: Node3D
+var cortina: Node3D
 var luz_ventana: OmniLight3D
 var _choque_silla: CollisionShape3D
 var _t := 0.0
@@ -111,7 +112,11 @@ func _bano(n: Node3D) -> void:
 	var cor := MeshInstance3D.new()
 	cor.mesh = st.commit()
 	cor.material_override = tela
-	n.add_child(cor)
+	cor.position.z = 5.80
+	cortina = Node3D.new()
+	cortina.position.z = -5.80  # se estira desde el muro
+	n.add_child(cortina)
+	cortina.add_child(cor)
 	# botiquin con espejo
 	espejo = casa._aparte("Espejo", ESPEJO, 0.0, func() -> void:
 		for s: float in [-1.0, 1.0]:
@@ -247,24 +252,34 @@ func tirar_espejo() -> void:
 
 # ---------------------------------------------------------------- oficina
 
+## El escritorio le da la espalda a la puerta: los cajones y el hueco quedan del otro lado.
+const ESCRITORIO := Vector3(-4.20, 0, -12.10)
+
 func _oficina(n: Node3D) -> void:
-	var c := Vector3(-5.36, 0, -12.1)
-	casa.caja("madera", c + Vector3(0, 0.765, 0), Vector3(0.80, 0.045, 1.74))
-	casa.caja("madera", c + Vector3(-0.36, 0.40, 0), Vector3(0.03, 0.70, 1.66))
+	var d := casa._aparte("Escritorio", ESCRITORIO, PI, func() -> void:
+		casa.caja("madera", Vector3(0, 0.765, 0), Vector3(0.80, 0.045, 1.74))
+		casa.caja("madera", Vector3(-0.36, 0.385, 0), Vector3(0.03, 0.735, 1.66))
+		for s: float in [-1.0, 1.0]:
+			for z: float in [0.31, 0.83]:
+				casa.caja("madera", Vector3(0, 0.40, s * z), Vector3(0.72, 0.70, 0.03))
+			casa.caja("madera", Vector3(-0.378, 0.40, s * 0.42), Vector3(0.012, 0.50, 0.62))
+			casa.caja("madera", Vector3(0, 0.05, s * 0.57), Vector3(0.70, 0.06, 0.52))
+			for y: float in [0.29, 0.52]:
+				casa.caja("madera", Vector3(0.345, y, s * 0.57), Vector3(0.02, 0.02, 0.52))
+		casa.caja("papelito", Vector3.ZERO, Vector3(0.22, 0.012, 0.30), Transform3D(Basis(Vector3.UP, 0.15), Vector3(0.10, 0.794, 0.05)))
+		casa.caja("papelito", Vector3.ZERO, Vector3(0.22, 0.004, 0.30), Transform3D(Basis(Vector3.UP, -0.5), Vector3(0.16, 0.790, -0.38)))
+		casa.caja("libro2", Vector3(-0.12, 1.12, 0.60), Vector3(0.15, 0.07, 0.30)))
+	d.reparent(n)
+	casa.cilindro(d, "laton", Vector3(-0.16, 0.80, 0.60), 0.085, 0.075, 0.03)
+	casa.cilindro(d, "laton", Vector3(-0.16, 0.95, 0.60), 0.010, 0.010, 0.30)
 	for s: float in [-1.0, 1.0]:
-		for z: float in [0.31, 0.83]:
-			casa.caja("madera", c + Vector3(0, 0.40, s * z), Vector3(0.72, 0.70, 0.03))
-		casa.caja("madera", c + Vector3(0, 0.05, s * 0.57), Vector3(0.70, 0.06, 0.52))
-		casa.caja("madera", c + Vector3(-0.30, 0.40, s * 0.57), Vector3(0.03, 0.70, 0.52))
-		for y: float in [0.29, 0.52]:
-			casa.caja("madera", c + Vector3(0.345, y, s * 0.57), Vector3(0.02, 0.02, 0.52))
-		casa.choque(c + Vector3(0, 0.40, s * 0.57), Vector3(0.74, 0.80, 0.55))
-	casa.choque(c + Vector3(-0.25, 0.40, 0), Vector3(0.3, 0.80, 0.6))
-	# 6 cajones: 0,1,2 izquierda y 3,4,5 derecha, de arriba a abajo
+		casa.choque(ESCRITORIO + Vector3(0, 0.40, s * 0.57), Vector3(0.74, 0.80, 0.55))
+	casa.choque(ESCRITORIO + Vector3(0.34, 0.40, 0), Vector3(0.10, 0.80, 0.70))
+	# 6 cajones: 0,1,2 de un lado y 3,4,5 del otro, de arriba a abajo
 	for i in 6:
 		var y: float = [0.635, 0.405, 0.175][i % 3]
 		var z := 0.57 if i < 3 else -0.57
-		var d := casa._aparte("Cajon%d" % i, c + Vector3(0.36, y, z), 0.0, func() -> void:
+		var g := casa._aparte("Cajon%d" % i, Vector3.ZERO, 0.0, func() -> void:
 			casa.caja("madera", Vector3(0, 0, 0), Vector3(0.026, 0.205, 0.47))
 			casa.caja("madera", Vector3(0.012, 0, 0), Vector3(0.012, 0.15, 0.40))
 			casa.caja("laton", Vector3(0.034, 0, 0), Vector3(0.034, 0.022, 0.13))
@@ -276,24 +291,19 @@ func _oficina(n: Node3D) -> void:
 				casa.caja("papelito", Vector3(0, 0, 0), Vector3(0.21, 0.004 + 0.006 * (i % 2), 0.28), Transform3D(Basis(Vector3.UP, 0.3 - i * 0.17), Vector3(-0.18, -0.072, 0.02)))
 			if i == 2:
 				casa.caja("negro", Vector3(-0.2, -0.05, 0.05), Vector3(0.10, 0.05, 0.14)))
-		d.reparent(n)
-		cajones.append(d)
+		g.reparent(d, false)
+		g.position = Vector3(0.36, y, z)
+		cajones.append(g)
 		cajon_abierto.append(false)
 	llave = Node3D.new()
 	hacer_llave(llave)
 	add_child(llave)
 	llave.visible = false
 	llave.rotation = Vector3(0, 0.9, PI / 2)
-	# arriba del escritorio
-	casa.caja("papelito", Vector3.ZERO, Vector3(0.22, 0.012, 0.30), Transform3D(Basis(Vector3.UP, 0.15), c + Vector3(0.10, 0.794, 0.05)))
-	casa.caja("papelito", Vector3.ZERO, Vector3(0.22, 0.004, 0.30), Transform3D(Basis(Vector3.UP, -0.5), c + Vector3(0.16, 0.790, -0.38)))
-	casa.cilindro(n, "laton", c + Vector3(-0.16, 0.80, 0.60), 0.085, 0.075, 0.03)
-	casa.cilindro(n, "laton", c + Vector3(-0.16, 0.95, 0.60), 0.010, 0.010, 0.30)
-	casa.caja("libro2", c + Vector3(-0.12, 1.12, 0.60), Vector3(0.15, 0.07, 0.30))
 	# silla de oficina
-	var s := casa._aparte("SillaOficina", Vector3(-4.45, 0, -12.45), -2.2, casa._silla)
+	var s := casa._aparte("SillaOficina", Vector3(-5.42, 0, -13.05), 0.9, casa._silla)
 	s.reparent(n)
-	casa.choque(Vector3(-4.45, 0.4, -12.45), Vector3(0.38, 0.8, 0.38))
+	casa.choque(Vector3(-5.42, 0.4, -13.05), Vector3(0.38, 0.8, 0.38))
 	# librero
 	var l := Vector3(-3.1, 0, -13.72)
 	for x: float in [-0.75, 0.75]:
@@ -360,7 +370,7 @@ func hacer_llave(padre: Node3D) -> void:
 
 func mover_cajon(i: int) -> void:
 	cajon_abierto[i] = not cajon_abierto[i]
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(cajones[i], "position:x", -5.0 + (0.34 if cajon_abierto[i] else 0.0), 0.55)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(cajones[i], "position:x", 0.36 + (0.34 if cajon_abierto[i] else 0.0), 0.55)
 
 
 # ---------------------------------------------------------------- cuarto de la mecedora

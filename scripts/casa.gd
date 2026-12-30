@@ -535,15 +535,15 @@ func _ventanas() -> void:
 ## Cuarto de Luka: cama, oso, dibujo y la antena.
 func _cuarto_248() -> void:
 	var z := -3.35
-	caja("madera", Vector3(4.35, 0.30, z), Vector3(1.9, 0.12, 1.0))
-	caja("madera", Vector3(5.33, 0.62, z), Vector3(0.07, 1.24, 1.1))
-	caja("madera", Vector3(3.40, 0.27, z), Vector3(0.07, 0.54, 1.1))
+	caja("madera", Vector3(4.35, 0.44, z), Vector3(1.9, 0.12, 1.0))
+	caja("madera", Vector3(5.33, 0.86, z), Vector3(0.07, 0.96, 1.1))
+	caja("madera", Vector3(3.40, 0.52, z), Vector3(0.07, 0.30, 1.1))
 	for s: float in [-0.52, 0.52]:
-		caja("madera", Vector3(5.33, 0.68, z + s), Vector3(0.09, 1.36, 0.09))
-		caja("madera", Vector3(3.40, 0.32, z + s), Vector3(0.09, 0.64, 0.09))
-	caja("sabana", Vector3(4.37, 0.44, z), Vector3(1.84, 0.17, 0.94))
-	caja("cobija", Vector3(4.10, 0.47, z), Vector3(1.28, 0.16, 1.02))
-	caja("cobija", Vector3(4.70, 0.56, z), Vector3(0.20, 0.05, 1.03))
+		caja("madera", Vector3(5.33, 0.75, z + s), Vector3(0.09, 1.50, 0.09))
+		caja("madera", Vector3(3.40, 0.39, z + s), Vector3(0.09, 0.78, 0.09))
+	caja("sabana", Vector3(4.37, 0.58, z), Vector3(1.84, 0.17, 0.94))
+	caja("cobija", Vector3(4.10, 0.61, z), Vector3(1.28, 0.16, 1.02))
+	caja("cobija", Vector3(4.70, 0.70, z), Vector3(0.20, 0.05, 1.03))
 	var alm := SphereMesh.new()
 	alm.radius = 0.5
 	alm.height = 1.0
@@ -551,12 +551,12 @@ func _cuarto_248() -> void:
 	a.mesh = alm
 	a.material_override = mats["sabana"]
 	a.scale = Vector3(0.40, 0.17, 0.66)
-	a.position = Vector3(5.05, 0.58, z)
+	a.position = Vector3(5.05, 0.72, z)
 	add_child(a)
-	choque(Vector3(4.37, 0.4, z), Vector3(2.0, 0.8, 1.1))
+	choque(Vector3(4.37, 0.45, z), Vector3(2.0, 0.9, 1.1))
 	oso = Node3D.new()
 	add_child(oso)
-	oso.position = Vector3(4.86, 0.56, z + 0.24)
+	oso.position = Vector3(4.86, 0.70, z + 0.24)
 	oso.rotation = Vector3(-0.15, -PI / 2 + 0.3, 0)
 	modelo(oso, "oso", mats["oso"])
 	for s: float in [-0.024, 0.024]:
@@ -587,7 +587,7 @@ func _cuarto_248() -> void:
 	antena.name = "Antena"
 	add_child(antena)
 	varilla(antena)
-	antena.position = Vector3(3.78, 0.575, z + 0.12)
+	antena.position = Vector3(3.78, 0.715, z + 0.12)
 	antena.rotation = Vector3(0, 0.7, 0)
 
 
@@ -769,7 +769,17 @@ func _pasillo() -> void:
 	sombra.visible = false
 
 
+## Lo unico que se alcanza a ver desde abajo de la cama.
+func piernas(pos: Vector3, giro: float) -> void:
+	sombra.position = pos
+	sombra.rotation = Vector3(0, giro, 0)
+	_humo.set_shader_parameter("piso", -0.9)
+	create_tween().tween_method(sombra_fuerza, 0.0, 1.0, 0.5)
+
+
 func sombra_fuerza(f: float) -> void:
+	if f <= 0.0:
+		_humo.set_shader_parameter("piso", 0.05)
 	sombra.visible = f > 0.0
 	_humo.set_shader_parameter("fuerza", f)
 

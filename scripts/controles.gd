@@ -9,6 +9,7 @@ signal cerrar_nota
 signal luz
 signal toque
 signal reiniciar
+signal consejos
 
 const R_PALANCA := 78.0
 const NADIE := -2147483648  # ningun dedo (el iPhone usa numeros raros)
@@ -61,9 +62,11 @@ func _toca_pausa(p: Vector2) -> void:
 	var c := size * 0.5
 	if absf(p.x - c.x) > 230:
 		return
-	if absf(p.y - (c.y - 34)) < 44:
+	if absf(p.y - (c.y - 90)) < 44:
 		pausa(false)
-	elif absf(p.y - (c.y + 60)) < 44:
+	elif absf(p.y - c.y) < 44:
+		consejos.emit()
+	elif absf(p.y - (c.y + 90)) < 44:
 		pausa(false)
 		reiniciar.emit()
 
@@ -156,8 +159,9 @@ func _draw() -> void:
 	if pausado:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.78))
 		var c := size * 0.5
-		draw_string(_letra, Vector2(0, c.y - 22), "Seguir", HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, hueso)
-		draw_string(_letra, Vector2(0, c.y + 72), "Volver a empezar", HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(hueso, 0.6))
+		draw_string(_letra, Vector2(0, c.y - 77), "Seguir", HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, hueso)
+		draw_string(_letra, Vector2(0, c.y + 11), "Instrucciones", HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(hueso, 0.75))
+		draw_string(_letra, Vector2(0, c.y + 101), "Volver a empezar", HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, Color(hueso, 0.6))
 		return
 	if nota:
 		_dibuja_nota()
