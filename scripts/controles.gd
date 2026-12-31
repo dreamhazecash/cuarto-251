@@ -47,10 +47,14 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_parado)
 
 
+func esta_parado() -> bool:
+	var v := DisplayServer.window_get_size()
+	return v.x < v.y and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
+
+
 ## Con el celular parado no se juega: se queda en pausa.
 func _parado() -> void:
-	var v := DisplayServer.window_get_size()
-	if v.x < v.y and jugando and not pausado:
+	if esta_parado() and jugando and not pausado:
 		pausa(true)
 
 

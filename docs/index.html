@@ -34,19 +34,23 @@ body{color:#d8cfb8;font:18px/1.5 Georgia,serif}
 {
 // En el iPhone, abierto desde el icono, a veces la pagina queda recorrida hacia abajo y se corta.
 // El toque dice cuanto: si lo de abajo no cabe, el juego se hace asi de mas bajito.
-let quita = 0;
+// El logo sale antes del primer toque: ahi se usa lo que midio la vez pasada, o lo que suele ser.
+let quita = navigator.standalone ? 59 : 0;
+try { quita = navigator.standalone ? Number(localStorage.getItem('baja') ?? quita) : 0; } catch (e) {}
 try {
   const d = Object.getOwnPropertyDescriptor(window, 'innerHeight');
   const alto = () => d.get.call(window);
-  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => alto() - quita });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => alto() - (innerWidth > alto() ? quita : 0) });
   window.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
     const baja = Math.round(t.screenY - t.clientY);
     const falta = baja + alto() - Math.min(screen.width, screen.height);
-    quita = navigator.standalone && innerWidth > alto() && baja > 0 && falta > 2 && falta < 110 ? falta : 0;
+    if (!navigator.standalone || innerWidth <= alto()) return;
+    quita = baja > 0 && falta > 2 && falta < 110 ? falta : 0;
+    try { localStorage.setItem('baja', quita); } catch (e) {}
   }, { capture: true, passive: true });
 } catch (e) { console.warn(e); }
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10747988,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10593984,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const motor = new Engine(config);
 const $ = (i) => document.getElementById(i);
 const falla = (e) => { $('texto').textContent = 'No se pudo abrir: ' + (e && e.message || e); $('riel').hidden = true; };

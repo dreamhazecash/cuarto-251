@@ -13,7 +13,8 @@ var nota: Node3D
 var reloj: Reloj
 var tictac: AudioStreamPlayer3D
 var mecedora: Node3D
-var figura: Node3D
+var silla_en := SILLA      # donde esta la mecedora
+var _silla_gira := 0.30
 var espejo: Node3D
 var vidrios: Node3D
 var sangre: Node3D
@@ -417,13 +418,6 @@ func _vacio(n: Node3D) -> void:
 			casa.caja("madera", Vector3.ZERO, Vector3(0.020, 0.72, 0.016), Transform3D(Basis(Vector3.RIGHT, 0.17), Vector3(-0.15 + i * 0.075, 0.82, 0.285)))
 		casa.caja("madera", Vector3.ZERO, Vector3(0.50, 0.11, 0.030), Transform3D(Basis(Vector3.RIGHT, 0.17), Vector3(0, 1.24, 0.357))))
 	mecedora.reparent(n)
-	figura = Node3D.new()
-	mecedora.add_child(figura)
-	var humo: ShaderMaterial = casa._humo.duplicate()
-	humo.set_shader_parameter("fuerza", 1.0)
-	humo.set_shader_parameter("piso", -1.5)
-	casa.modelo(figura, "sentada", humo)
-	figura.position.y = -0.02
 	nota = Node3D.new()
 	mecedora.add_child(nota)
 	var q := QuadMesh.new()
@@ -519,12 +513,24 @@ func callar_reloj() -> void:
 	reloj.anda = false
 
 
-## fuerza 0 = quieta
-func mecer(si: bool, con_alguien: bool) -> void:
+## Se mece sola, o se queda quieta.
+func mecer(cuanto: float) -> void:
 	mecedora.visible = true
 	_choque_silla.set_deferred("disabled", false)
-	figura.visible = con_alguien
-	create_tween().tween_property(self, "_vaiven", 0.15 if si else 0.0, 0.3 if si else 0.7)
+	create_tween().tween_property(self, "_vaiven", cuanto, 0.4)
+
+
+## La mueve de lugar. Sin decir donde, regresa al suyo.
+func poner_silla(p := SILLA, gira := 0.30) -> void:
+	silla_en = p
+	_silla_gira = gira
+	_choque_silla.get_parent().position = p + Vector3(0, 0.45, 0)
+
+
+func quitar_silla() -> void:
+	mecedora.visible = false
+	_vaiven = 0.0
+	_choque_silla.set_deferred("disabled", true)
 
 
 func _process(dt: float) -> void:
@@ -532,7 +538,7 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	var a := _vaiven * sin(_t * TAU / 2.2)
-	var base := Basis(Vector3.UP, 0.30)
+	var base := Basis(Vector3.UP, _silla_gira)
 	var giro := Basis(Vector3.RIGHT, a)
 	var c := Vector3(0, 1.1, 0)
-	mecedora.transform = Transform3D(base * giro, SILLA + base * (c + Vector3(0, 0, 1.1 * a) - giro * c))
+	mecedora.transform = Transform3D(base * giro, silla_en + base * (c + Vector3(0, 0, 1.1 * a) - giro * c))

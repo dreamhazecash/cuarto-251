@@ -71,14 +71,6 @@ func poner(m: float) -> void:
 	_hora.rotation.z = -TAU * fposmod(m, 720.0) / 720.0
 
 
-## De las 2:51 a las 3:00, pero dando toda la vuelta. Cada vez mas rapido.
-func correr(s: float) -> void:
-	var t := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_method(poner, 171.0, 180.0 + 720.0, s)
-	await t.finished
-	poner(180.0)
-
-
 func _process(dt: float) -> void:
 	if anda:
 		_t += dt

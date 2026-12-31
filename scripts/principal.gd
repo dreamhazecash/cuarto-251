@@ -252,20 +252,13 @@ func fundir(a: float, s: float) -> void:
 	await t.finished
 
 
-## El logo. En internet, el celular no deja sonar nada hasta que tocan la pantalla.
+## El logo. Sale solo, en cuanto abre el juego. Si el celular esta parado, espera a que lo volteen.
 func _hefe() -> void:
 	hefe_visto = true
 	velo.set_shader_parameter("negro", 1.0)
-	if OS.has_feature("web"):
-		etapa = "toca"
-		pie.text = "Toca la pantalla"
-		var t := create_tween()
-		t.tween_property(pie, "modulate:a", 0.8, 0.8)
-		while etapa == "toca":
-			await get_tree().process_frame
-		t.kill()
-		pie.modulate.a = 0.0
 	etapa = "hefe"
+	while controles.esta_parado():
+		await get_tree().process_frame
 	_logo = Hefe.new()
 	_capa.add_child(_logo)
 	await _logo.termino
@@ -301,8 +294,6 @@ func _toque(donde: Vector2) -> void:
 				return
 		etapa = "inicio"
 		_jugar()
-	elif etapa == "toca":
-		etapa = "hefe"
 	elif etapa == "hefe" and _logo:
 		_logo.saltar()
 	elif etapa == "fin":
@@ -706,6 +697,7 @@ func _process(dt: float) -> void:
 		_tormenta(dt)
 		_reloj_sustos(dt)
 		_cerca_cortina(dt)
+		_espera_reloj(dt)
 		_ayuda(dt)
 	if _metido and not controles.nota:
 		# empujar la palanca tambien sirve para salir
@@ -737,14 +729,14 @@ func _cuidar_velocidad(dt: float) -> void:
 
 func _revisar() -> void:
 	var p := jugador.position
-	if _era_251 and etapa not in ["toca", "hefe", "titulo", "intro", "inicio", "corre", "silencio", "puerta_251", "pared"] and not jugador.ve(Vector3(-0.98, 1.1, -2.0), 0.35):
+	if _era_251 and etapa not in ["hefe", "titulo", "intro", "inicio", "corre", "silencio", "puerta_251", "pared"] and not jugador.ve(Vector3(-0.98, 1.1, -2.0), 0.35):
 		# deja de verla y ya no es el 251
 		_era_251 = false
 		casa.numero_puerta(casa.puerta_251, "246")
 	if etapa == "puerta_251" and p.z < -2.9:
 		etapa = "buscar_linterna"
 		_prende_piso()
-	if etapa in ["toca", "hefe", "titulo", "intro", "corre", "silencio"]:
+	if etapa in ["hefe", "titulo", "intro", "corre", "silencio"]:
 		return
 	# las puertas solo estorban cuando ya no le pegan a Luka
 	for k: String in casa.puertas:
@@ -1613,7 +1605,9 @@ func _calma() -> void:
 	falla = false
 	jugador.parpadeo = 1.0
 	if mecedora_fase == 1 and not casa.cuartos.nota.visible:
-		casa.cuartos.mecer(false, false)
+		# otra vez en su lugar, quieta y con la nota
+		casa.cuartos.poner_silla()
+		casa.cuartos.mecer(0.0)
 		casa.cuartos.nota.visible = true
 	evento = false
 	_ruido_en = _t_libre
@@ -1846,11 +1840,9 @@ func _espejo() -> void:
 
 ## 1: solo la marca en el polvo. 2: el reloj, a las 12. 3: la 1. 4: las 2. 5: las 2:51.
 func _entra_vacio() -> void:
-	if mecedora_fase > 0 or evento or entradas != _horas:
+	if mecedora_fase > 0 or evento or entradas != _horas or entradas >= 4:
 		return
 	entradas += 1
-	if entradas >= 5:
-		_mecedora()
 
 
 var _horas := 0  # cuantas veces ha cambiado el cuarto
@@ -1879,56 +1871,170 @@ func _sale_vacio() -> void:
 			tocar("campana", 3, Cuartos.RELOJ + Vector3(0, 1.8, 0), 9.0)
 
 
-func _mecedora() -> void:
+const CARATULA := Cuartos.RELOJ + Vector3(0.13, 1.88, 0)
+var _t_reloj := 0.0
+
+
+## La quinta vez, no empieza hasta que este adentro viendo el reloj.
+func _espera_reloj(dt: float) -> void:
+	if mecedora_fase > 0 or entradas != 4 or _horas != 4:
+		return
+	var bien := _dentro == "246" and not evento and not huyendo and jugador.activo and not controles.nota and jugador.ve(CARATULA, 0.80)
+	_t_reloj = _t_reloj + dt if bien else 0.0
+	if _t_reloj > 0.5:
+		_t_reloj = 0.0
+		_reloj_loco()
+
+
+## Las manecillas corren solas, cada vez mas rapido, hasta las 3.
+## Si se sale antes de verlo, no cuenta: vuelve a empezar la proxima vez que entre.
+func _reloj_loco() -> void:
 	evento = true
 	mecedora_fase = 1
 	var c := casa.cuartos
 	var arriba := Cuartos.RELOJ + Vector3(0, 1.8, 0)
 	c.callar_reloj()
-	await esperar(2.0)
-	# las manecillas corren solas, cada vez mas rapido, hasta las 3
-	tocar("tictac_rapido", 2, arriba, 4.0)
+	await esperar(1.0)
+	var s := _sonido3("tictac_rapido", arriba, 2, 4.0)
+	s.play()
 	_miedo_meta = 0.5
-	await c.reloj.correr(4.5)
-	await esperar(1.3)
+	var m := 171.0
+	var t := 0.0
+	var visto := 0.0
+	var fuera := 0.0
+	while t < 4.5 or (visto < 2.5 and t < 14.0):
+		await cuadro()
+		var dt := get_process_delta_time()
+		if _dentro == "246":
+			fuera = 0.0
+			t += dt
+			if jugador.ve(CARATULA, 0.76):
+				visto += dt
+		else:
+			fuera += dt
+			if fuera > 1.2 and visto < 2.5 and not (casa.puertas["246"].abierta and jugador.ve(CARATULA, 0.5)):
+				s.queue_free()
+				c.reloj.anda = true
+				c.hora(171.0)
+				_miedo_meta = 0.2
+				mecedora_fase = 0
+				evento = false
+				return
+		if not s.playing:
+			s.play()
+		m += 324.0 * minf(t / 4.5, 1.0) * dt
+		c.reloj.poner(m)
+	s.queue_free()
+	c.reloj.poner(180.0)
+	entradas = 5
+	_horas = 5
+	await esperar(1.1)
 	for i in 3:
 		tocar("campana", 5, arriba, 9.0)
 		await esperar(0.72)
 		for f: float in [[0.3, 0.9, 0.62], [0.1, 0.5, 0.28], [0.4, 0.0, 0.2, 0.0]][i]:
 			jugador.parpadeo = f
 			await esperar(0.09)
-		await esperar(1.7 if i < 2 else 0.9)
+		await esperar(1.7 if i < 2 else 0.5)
+	_mecedora()
+
+
+## Se mece sola, siempre atras de el. Y entonces hay que esconderse.
+func _mecedora() -> void:
 	falla = true
+	jugador.parpadeo = 0.0
 	_miedo_meta = 0.8
-	# se oye antes de verse
-	var s := _sonido3("mecedora", Cuartos.SILLA + Vector3(0, 0.4, 0), 0, 3.0)
+	var c := casa.cuartos
+	var p := _a_espaldas()
+	var limite := 20.0
+	while p == Vector3.INF and limite > 0.0:
+		await cuadro()  # anda donde no cabe
+		limite -= get_process_delta_time()
+		p = _a_espaldas()
+	if p == Vector3.INF:
+		p = Cuartos.SILLA
+	var hacia := jugador.position - p
+	c.poner_silla(p, atan2(-hacia.x, -hacia.z))
+	c.mecer(0.15)
+	# se oye atras. Al voltear, la lampara todavia alcanza a ensenarla
+	var s := _sonido3("mecedora", p + Vector3(0, 0.4, 0), 3, 3.0)
 	s.stream.loop = true
 	s.play()
-	await esperar(1.4)
-	while jugador.position.distance_to(Cuartos.SILLA) < 0.75:
-		await cuadro()  # no aparece encima de el
-	c.mecer(true, true)
 	var visto := 0.0
-	var limite := 40.0
-	# no se va hasta que la haya visto
-	while visto < 4.0 and limite > 0.0 and not (_dentro != "246" and visto > 1.0):
+	var t := 0.0
+	var toca := 0.0
+	while visto < 2.4 and t < 15.0:
 		await cuadro()
-		limite -= get_process_delta_time()
-		if _dentro == "246" and jugador.ve(Cuartos.SILLA + Vector3(0, 0.9, 0), 0.8):
-			visto += get_process_delta_time()
-	# se detiene de golpe
-	s.queue_free()
-	c.mecer(false, true)
-	await esperar(1.8)
-	c.luz_ventana.light_energy = 0.0
-	await esperar(0.25)
-	c.figura.visible = false
-	c.mecedora.visible = false
-	await esperar(0.35)
-	c.luz_ventana.light_energy = 0.55
+		var dt := get_process_delta_time()
+		t += dt
+		if jugador.ve(p + Vector3(0, 0.6, 0), 0.74) and _junto_a(p):
+			visto += dt
+		if t < 5.0 and t + dt >= 5.0 and visto == 0.0:
+			tocar("respira_afuera", 3, p + Vector3(0, 1.1, 0), 2.0)
+		toca -= dt
+		if toca <= 0.0:
+			toca = randf_range(0.05, 0.22)
+			jugador.parpadeo = [0.0, 0.12, 0.35, 0.75, 0.95].pick_random()
+	# cada vez mas fuerte, y se apaga todo
+	jugador.parpadeo = 0.0
+	tocar("clic", -10)
+	c.mecer(0.24)
+	create_tween().tween_property(s, "volume_db", 7.0, 1.5)
 	tocar("respira_afuera", 2, jugador.position + jugador.global_basis.z * 0.8 + Vector3(0, 1.3, 0), 2.0)
-	await esperar(1.6)
-	_peligro(Cuartos.SILLA + Vector3(0, 0.3, 0), 30)
+	_quita_mecedora(s, p)
+	await esperar(1.2)
+	_peligro(p + Vector3(0, 0.3, 0), 30)
+
+
+## Sigue meciendose hasta que la deja de ver. Se calla de golpe.
+func _quita_mecedora(s: AudioStreamPlayer3D, p: Vector3) -> void:
+	await esperar(2.0)
+	while evento and not _metido and (_junto_a(p) or jugador.position.distance_to(p) < 3.0):
+		await cuadro()
+	if is_instance_valid(s):
+		s.queue_free()
+	if not casa.cuartos.nota.visible:
+		casa.cuartos.quitar_silla()
+
+
+## Estan en el mismo cuarto, o se alcanza a ver por la puerta del 246.
+func _junto_a(p: Vector3) -> bool:
+	var o := jugador.position
+	if absf(o.x) > 1.17 and o.x > 0.0:
+		return false
+	if (o.x < -1.17) == (p.x < -1.17):
+		return o.x > -1.17 or o.z > -5.1
+	var z := lerpf(o.z, p.z, (-1.17 - o.x) / (p.x - o.x))
+	return casa.puertas["246"].abierta and z < -1.68 and z > -2.42
+
+
+## Un lugar libre atras de Luka, que no estorbe la salida. INF si no cabe.
+func _a_espaldas() -> Vector3:
+	var o := jugador.position
+	var f := -jugador.global_basis.z
+	var lugares: Array[Vector3] = []
+	for x: float in [-4.9, -4.3, -3.7, -3.1, -2.5]:
+		for z: float in [-0.75, -1.35, -2.0, -2.65, -3.25, -3.85, -4.45]:
+			if not (x < -4.6 and z < -3.6) and not (x > -2.7 and z < -1.2 and z > -2.8):
+				lugares.append(Vector3(x, 0, z))
+	for z: float in [-0.9, -1.45, -2.05, -4.35, -5.2, -7.6, -8.4]:
+		lugares.append(Vector3(0.66, 0, z))
+	var mejor := Vector3.INF
+	var puntos := -99.0
+	for p in lugares:
+		var d := p - o
+		d.y = 0.0
+		var l := d.length()
+		if l < 1.25 or l > 3.6 or not _junto_a(p) or p.distance_to(casa.silla.position) < 0.9:
+			continue
+		var atras := -d.normalized().dot(f)
+		if atras < -0.40:
+			continue  # ahi si la veria aparecer
+		var v := atras * 2.0 - absf(l - 1.8) * 0.6
+		if v > puntos:
+			puntos = v
+			mejor = p
+	return mejor
 
 
 const ACERTIJO := ["|Somos doce hermanos", "|y nunca llegamos arriba.", "|Nos falta uno.", "V|Vive en una cama.", "I|Siéntalo con nosotros.", "II|Lo miras a los ojos,", "|pero no te ve."]
