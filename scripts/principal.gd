@@ -253,22 +253,41 @@ func fundir(a: float, s: float) -> void:
 
 
 ## El logo. Sale solo, en cuanto abre el juego. Si el celular esta parado, espera a que lo volteen.
+## En la pagina, si nadie ha tocado sale callado. Si lo tocan, empieza otra vez, ya con sonido.
 func _hefe() -> void:
 	hefe_visto = true
 	velo.set_shader_parameter("negro", 1.0)
 	etapa = "hefe"
-	while controles.esta_parado():
+	while controles.esta_parado() or not _pagina("listo"):
 		await get_tree().process_frame
+	_mudo = not _pagina("suena()")
+	await _pon_logo()
+	if _otra_vez:
+		var t := 0.0
+		while not _pagina("suena()") and t < 1.5:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		await _pon_logo()
+	etapa = "titulo"
+	_titulo()
+
+
+func _pon_logo() -> void:
 	_logo = Hefe.new()
 	_capa.add_child(_logo)
 	await _logo.termino
 	_logo.queue_free()
 	_logo = null
-	etapa = "titulo"
-	_titulo()
+
+
+## Le pregunta algo a la pagina. En la app no hay pagina: todo esta listo.
+func _pagina(que: String) -> bool:
+	return not OS.has_feature("web") or bool(JavaScriptBridge.eval("!window.cuarto || window.cuarto." + que, true))
 
 
 var _logo: Hefe
+var _mudo := false
+var _otra_vez := false
 
 
 func _titulo() -> void:
@@ -295,7 +314,9 @@ func _toque(donde: Vector2) -> void:
 		etapa = "inicio"
 		_jugar()
 	elif etapa == "hefe" and _logo:
-		_logo.saltar()
+		_logo.saltar(_mudo)
+		_otra_vez = _otra_vez or _mudo
+		_mudo = false
 	elif etapa == "fin":
 		etapa = "recarga"
 		get_tree().reload_current_scene()

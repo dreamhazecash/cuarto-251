@@ -20,6 +20,8 @@ body{color:#d8cfb8;font:18px/1.5 Georgia,serif}
 #gira{position:fixed;inset:0;place-content:center;justify-items:center;gap:26px;padding:24px;text-align:center;background:#000;font-size:22px;display:none}
 #gira i{width:52px;height:92px;border:3px solid #d8a55a;border-radius:11px;animation:gira 3s ease-in-out infinite}
 #gira small{font-size:15px;opacity:.6}
+#carga small{font-size:15px;opacity:.75}
+.suena .oir{visibility:hidden}
 @keyframes gira{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse){#gira{display:grid}}
 </style>
@@ -27,8 +29,8 @@ $GODOT_HEAD_INCLUDE
 </head>
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
-<div id="carga"><p id="texto">Abriendo la casa…</p><div id="riel"><div id="barra"></div></div></div>
-<div id="gira"><i></i><div>Voltea tu celular</div><small>Si no gira, quítale el bloqueo de giro</small></div>
+<div id="carga"><p id="texto">Abriendo la casa…</p><div id="riel"><div id="barra"></div></div><small class="oir">Toca la pantalla para que suene</small></div>
+<div id="gira"><i></i><div>Voltea tu celular</div><small class="oir" id="como">Toca la pantalla para que suene</small><small id="traba">Si no gira, quítale el bloqueo de giro</small></div>
 <script src="$GODOT_URL"></script>
 <script>
 {
@@ -50,6 +52,54 @@ try {
     try { localStorage.setItem('baja', quita); } catch (e) {}
   }, { capture: true, passive: true });
 } catch (e) { console.warn(e); }
+// El navegador calla todo hasta que tocan la pantalla. Aqui el toque vale desde que esta cargando,
+// para que el logo salga solo y con su sonido. El juego usa este mismo audio.
+const Bocina = window.AudioContext || window.webkitAudioContext;
+const oido = Bocina && new Bocina();
+const suena = () => !oido || oido.state === 'running';
+if (oido) {
+  window.AudioContext = window.webkitAudioContext = function () { return oido; };
+  const marca = () => document.body.classList.toggle('suena', suena());
+  oido.addEventListener('statechange', marca);
+  marca();
+  for (const e of ['touchend', 'click', 'keydown']) {
+    window.addEventListener(e, () => { if (!suena()) oido.resume().catch(console.warn); }, { capture: true, passive: true });
+  }
+}
+// En Android: el toque tambien quita las barras del navegador y lo acuesta solo.
+// La ficha es para que se pueda instalar. El iPhone no la usa.
+if (/Android/i.test(navigator.userAgent)) {
+  const ficha = document.createElement('link');
+  ficha.rel = 'manifest';
+  ficha.href = 'app.json';
+  document.head.append(ficha);
+  document.getElementById('como').textContent = 'o toca la pantalla';
+  document.getElementById('como').className = '';
+  document.getElementById('traba').remove();
+  if (!matchMedia('(display-mode: fullscreen)').matches) {
+    window.addEventListener('touchend', async () => {
+      if (document.fullscreenElement) return;
+      try {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        await screen.orientation.lock('landscape');
+      } catch (e) { console.warn(e); }
+    }, { capture: true, passive: true });
+  }
+}
+// El logo espera a que toquen o a que pasen 5 segundos con el celular acostado, contando la carga.
+window.cuarto = { listo: false, suena };
+let abierto = false, acostado = 0, quieto = 0, antes = performance.now(), ancho = innerWidth;
+const reloj = setInterval(() => {
+  const ya = performance.now();
+  if (innerWidth > innerHeight) acostado += ya - antes;
+  quieto = innerWidth === ancho ? quieto + 1 : 0;
+  antes = ya;
+  ancho = innerWidth;
+  if (!abierto || innerWidth <= innerHeight || quieto < 3 || !(suena() || acostado > 5000)) return;
+  clearInterval(reloj);
+  document.getElementById('carga').remove();
+  window.cuarto.listo = true;
+}, 100);
 const config = $GODOT_CONFIG;
 const motor = new Engine(config);
 const $ = (i) => document.getElementById(i);
@@ -57,7 +107,7 @@ const falla = (e) => { $('texto').textContent = 'No se pudo abrir: ' + (e && e.m
 const falta = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (falta.length) falla('este navegador no tiene ' + falta.join(', '));
 else motor.startGame({ onProgress: (a, t) => { if (t > 0) $('barra').style.width = Math.min(100, 100 * a / t) + '%'; } })
-  .then(() => $('carga').remove(), falla);
+  .then(() => { abierto = true; }, falla);
 }
 </script>
 </body>

@@ -59,8 +59,10 @@ func _ready() -> void:
 	add_child(_voz)
 
 
-func saltar() -> void:
-	_t = FIN
+## Recien empezado no se salta: suele ser un toque de mas, de cuando estaba cargando.
+func saltar(ya := false) -> void:
+	if ya or _t > 1.0:
+		_t = FIN
 
 
 func _process(dt: float) -> void:
