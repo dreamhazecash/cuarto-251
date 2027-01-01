@@ -1,12 +1,10 @@
 class_name Instrucciones
 extends Control
-## Un solo cuadro negro a media luz, antes de empezar. Tambien se leen desde la pausa.
+## Las instrucciones a media luz. Salen en el menu, debajo del titulo, y tambien desde la pausa.
 
-signal termino
+const TEXTO := "Fíjate bien. Algo puede verse diferente.\nInteractúa con todo: toca, abre y agarra lo que veas.\nResuelve los acertijos.\nSi tu corazón late muy rápido, algo se acerca. Escóndete:\ncamas, armarios, escritorios... No siempre habrá uno cerca.\nNo salgas hasta que todo se calme."
 
-const TEXTO := "Fíjate bien. Algo puede verse diferente.\nToca un objeto para agarrarlo.\nResuelve los acertijos.\nSi oyes pasos o tu lámpara falla, escóndete donde puedas:\ncamas, armarios, escritorios... No siempre habrá uno cerca.\nNo salgas hasta que haya silencio."
-
-var desde_pausa := false
+var menu := false  # en el menu los toques los atiende principal.gd
 var _t := 0.0
 var _fin := false
 var _fuerza := 0.0
@@ -24,9 +22,9 @@ func _ready() -> void:
 	fondo.color = Color(0.115, 0.082, 0.052)
 	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fondo)
-	_letra = _renglones(TEXTO, 50, 0.03, 0.72)
-	_letra.add_theme_constant_override("line_spacing", 5)
-	_grande = _renglones("NO ESTÁS SOLO", 128, 0.70, 0.98)
+	_letra = _renglones(TEXTO, 46 if menu else 50, 0.22 if menu else 0.03, 0.73)
+	_letra.add_theme_constant_override("line_spacing", 0 if menu else 5)
+	_grande = _renglones("NO ESTÁS SOLO", 128, 0.30 if menu else 0.70, 0.70 if menu else 0.98)
 	_grande.modulate.a = 0.0
 	var sombra := ColorRect.new()
 	sombra.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -36,6 +34,8 @@ func _ready() -> void:
 	add_child(sombra)
 	for c: Control in [fondo, sombra]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if menu:
+		return
 	var t := create_tween()
 	t.tween_interval(1.4)
 	t.tween_property(_grande, "modulate:a", 1.0, 0.25)
@@ -65,13 +65,8 @@ func _suena(n: String, db: float) -> void:
 	a.play()
 
 
-func _sigue() -> void:
-	_fin = true
-	if desde_pausa:
-		termino.emit()
-		queue_free()
-		return
-	# se va todo menos una palabra; luego tambien esa, y alguien da un solo paso
+## Al empezar se va todo y queda una sola frase; luego tambien esa, y alguien da un solo paso.
+func empieza() -> void:
 	_letra.visible = false
 	_grande.modulate.a = 1.0
 	_suena("clic", -8)
@@ -82,7 +77,6 @@ func _sigue() -> void:
 	await get_tree().create_timer(1.5).timeout
 	_suena("paso_lejos2", 0)
 	await get_tree().create_timer(1.9).timeout
-	termino.emit()
 	queue_free()
 
 
@@ -96,8 +90,9 @@ func _process(dt: float) -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if not (e is InputEventScreenTouch or e is InputEventKey or e is InputEventScreenDrag):
+	if menu or not (e is InputEventScreenTouch or e is InputEventKey or e is InputEventScreenDrag):
 		return
 	get_viewport().set_input_as_handled()
 	if not _fin and _t > 1.7 and e is not InputEventScreenDrag and e.pressed and not e.is_echo():
-		_sigue()
+		_fin = true
+		queue_free()

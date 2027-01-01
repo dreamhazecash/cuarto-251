@@ -23,6 +23,8 @@ var _vaiven := Vector2.ZERO
 var en_mano := ""  # una sola cosa a la vez: antena u oso
 var quieto := false     # puede voltear, pero no moverse
 var susto := 0.0        # cuanto le tiembla la vista
+var mareo := 0.0        # cuanto se le mueve todo, antes de desmayarse
+var caida := 0.0        # 0 de pie, 1 tirado de lado en el piso
 var _pasos: Array[AudioStreamPlayer] = []
 var centro_escondite := 0.0
 var abre_escondite := 0.35
@@ -162,7 +164,7 @@ func _process(dt: float) -> void:
 	var sube := absf(sin(_paso * PI)) * 0.022
 	var lado := cos(_paso * PI) * 0.012
 	if not escondido:
-		camara.position = Vector3(lado, OJOS + sube, 0)
+		camara.position = Vector3(lado, OJOS + sube, 0).lerp(Vector3(0, 0.17, 0), caida)
 	_vaiven = _vaiven.lerp(Vector2.ZERO, minf(1, dt * 7)).limit_length(0.06)
 	var tiembla := Vector3(sin(_t * 31.0) + sin(_t * 47.3), sin(_t * 37.7) + sin(_t * 53.1), 0) * 0.0011 * maxf(0.0, miedo - 0.25)
 	var resp := sin(_t * (1.6 + miedo * 2.5)) * 0.0035
@@ -171,6 +173,9 @@ func _process(dt: float) -> void:
 	camara.h_offset = (sin(_t * 43.0) + sin(_t * 61.0)) * 0.0045 * s
 	camara.v_offset = (sin(_t * 51.0) + sin(_t * 37.0)) * 0.0045 * s
 	camara.rotation.z = (sin(_t * 33.0) + sin(_t * 47.0)) * 0.0050 * s
+	camara.rotation.z += sin(_t * 1.5) * 0.07 * mareo + 1.30 * smoothstep(0.40, 1.0, caida)
+	if caida > 0.0:
+		camara.rotation.x = lerpf(camara.rotation.x, 0.10, minf(1, dt * 4))
 	# la linterna se debilita con el miedo
 	var f := (1.0 if linterna_on and tiene_linterna else 0.0) * parpadeo * (1.0 - 0.35 * miedo)
 	f *= 0.96 + 0.04 * sin(_t * 23.0) * sin(_t * 7.3)

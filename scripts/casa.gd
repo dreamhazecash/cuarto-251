@@ -35,12 +35,12 @@ var hoja_izq: Node3D
 var hoja_der: Node3D
 var lampara: OmniLight3D
 var puerta_251: Node3D
+var numeros: Array[Label3D] = []  # los de la escalera: sin lampara no se ven
 var _bola_perilla: ArrayMesh
 var luz_251: OmniLight3D
 var pantalla_tele: StandardMaterial3D
 var tele_imagen: MeshInstance3D
 var foco_tele: OmniLight3D
-var mano_tele: Node3D
 
 
 func _ready() -> void:
@@ -379,6 +379,7 @@ func _escalera() -> void:
 		l.position = Vector3(m[2], m[0] * 0.24 + m[7], -12.9 - m[0] * 0.3 + 0.153)
 		l.rotation.z = m[3]
 		add_child(l)
+		numeros.append(l)
 	for s: float in [-0.9, 0.9]:
 		caja("madera", Vector3(s, 0.6, -12.68), Vector3(0.13, 1.2, 0.13))
 		caja("madera", Vector3(s, 1.24, -12.68), Vector3(0.18, 0.08, 0.18))
@@ -779,16 +780,6 @@ func _cuarto_249() -> void:
 	tele_imagen.position = Vector3(-0.07, 0.71, 0.2335)
 	tele_imagen.visible = false
 	tele.add_child(tele_imagen)
-	# la mano que se agarra de la orilla de abajo
-	mano_tele = Node3D.new()
-	mano_tele.position = Vector3(-0.03, 0.548, 0.236)
-	mano_tele.visible = false
-	tele.add_child(mano_tele)
-	var mm := StandardMaterial3D.new()
-	mm.albedo_color = Color(0.016, 0.014, 0.014)
-	mm.roughness = 0.85
-	mm.metallic_specular = 0.25
-	modelo(mano_tele, "mama_agarra", mm).scale = Vector3.ONE * 1.22
 	foco_tele = _omni(Vector3(-4.85, 0.85, -9.05), Color(0.62, 0.74, 0.86), 0.0, 3.8)
 	foco_tele.light_cull_mask = 1
 	var s1 := _aparte("Silla2", Vector3(-4.7, 0, -8.55), deg_to_rad(-150), _silla)

@@ -34,12 +34,7 @@ const TAPA := Vector3(4.02, 0.785, -7.732)
 var tapa_tanque: MeshInstance3D
 var archivos: Array[Node3D] = []
 var archivo_abierto: Array[bool] = []
-var rayita: MeshInstance3D
-var luz_rayita: OmniLight3D
-var linterna: Node3D       # la dejaron prendida en el penultimo cajon
-var luz_asoma: OmniLight3D  # lo que se sale de la oficina al pasillo
-var _foco: SpotLight3D
-var _lente: StandardMaterial3D
+var linterna: Node3D       # apagada, en el penultimo cajon
 const RELOJ := Vector3(-5.60, 0, -4.35)
 
 
@@ -427,53 +422,13 @@ func _archivero(n: Node3D, a: Vector3) -> void:
 		g.position = a + Vector3(0, 0.175 + i * 0.322, 0.285)
 		archivos.append(g)
 		archivo_abierto.append(false)
-	# la rayita de luz que sale de ese cajon
-	archivos[1].position.z += 0.016
-	rayita = MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = Vector3(0.400, 0.007, 0.004)
-	rayita.mesh = b
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.84, 0.55)
-	rayita.material_override = m
-	n.add_child(rayita)
-	rayita.position = a + Vector3(0, 0.175 + 0.322 + 0.1485, 0.286)
-	luz_rayita = _omni(n, a + Vector3(0, 0.175 + 0.322 + 0.175, 0.345), Color(1.0, 0.80, 0.52), 0.5, 3.2)
-	luz_asoma = _omni(self, Vector3(-1.75, 0.66, -12.10), Color(1.0, 0.80, 0.52), 0.0, 5.0)
-	luz_asoma.shadow_enabled = true  # que solo salga por la puerta
+	# apagada: nada dice en cual esta
 	linterna = Node3D.new()
 	archivos[1].add_child(linterna)
 	linterna.position = Vector3(0.0, -0.040, -0.36)
 	linterna.rotation = Vector3(0.02, PI / 2 + 0.35, 0)
 	linterna.scale = Vector3.ONE * 1.35
-	_lente = casa.armar_linterna(linterna)
-	_foco = SpotLight3D.new()
-	_foco.light_color = Color(1.0, 0.86, 0.64)
-	_foco.spot_range = 7.0
-	_foco.spot_angle = 34.0
-	_foco.spot_attenuation = 0.8
-	_foco.position = Vector3(0, 0.03, -0.12)
-	linterna.add_child(_foco)
-	brilla(0.0)
-
-
-## Cerrado, nada mas se le sale una rayita. Abierto, alumbra el cajon. Ya sin lampara, nada.
-func brilla(f: float) -> void:
-	if not linterna.visible:
-		f = 0.0
-	var cerrado := f if not archivo_abierto[1] else 0.0
-	rayita.visible = cerrado > 0.02
-	luz_rayita.visible = f > 0.02
-	# al abrirlo, la luz queda adentro del cajon
-	luz_rayita.position = archivos[1].position + (Vector3(0, 0.1755, 0.06) if not archivo_abierto[1] else Vector3(0.04, 0.10, -0.24))
-	rayita.material_override.albedo_color = Color(1.0, 0.84, 0.55) * cerrado
-	luz_rayita.light_energy = (0.5 if not archivo_abierto[1] else 0.75) * f
-	luz_asoma.visible = f > 0.02 and casa.puertas["245"].abierta
-	luz_asoma.light_energy = 2.6 * f
-	_foco.visible = f > 0.02 and archivo_abierto[1]
-	_foco.light_energy = 2.75 * f
-	_lente.emission_energy_multiplier = 1.2 * f
+	casa.armar_linterna(linterna).emission_energy_multiplier = 0.0
 
 
 func mover_archivo(i: int) -> void:
