@@ -16,6 +16,7 @@ var miedo := 0.15
 var camara: Camera3D
 var luz: SpotLight3D
 var relleno: OmniLight3D
+var cerca := 0.0  # 1: a oscuras, nada mas ve lo que tiene cerca
 var _paso := 0.0
 var _t := 0.0
 var _giro := Vector2.ZERO
@@ -183,4 +184,5 @@ func _process(dt: float) -> void:
 	luz.visible = f > 0.01
 	luz.rotation = Vector3(tiembla.y * 5.0 + resp * 1.5 + _vaiven.y * 0.8, tiembla.x * 5.0 + _vaiven.x * 0.9, 0)
 	_negrura = move_toward(_negrura, 1.0 if escondido and tiene_linterna and parpadeo < 0.05 else 0.0, dt * 0.9)
-	relleno.light_energy = (0.20 + 0.14 * f + 0.16 * (1.0 - _saca)) * (1.0 - 0.85 * _negrura)
+	relleno.light_energy = lerpf(0.20 + 0.14 * f + 0.16 * (1.0 - _saca), 0.50, cerca) * (1.0 - 0.85 * _negrura)
+	relleno.omni_range = lerpf(4.0, 3.0, cerca)

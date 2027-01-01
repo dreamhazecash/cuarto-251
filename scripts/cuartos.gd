@@ -22,6 +22,7 @@ var senal: MeshInstance3D  # la misma que sale en la tele
 var chorro: Node3D
 var cortina: Node3D
 var luz_ventana: OmniLight3D
+var ventana: Node3D          # la del 246
 var _choque_silla: CollisionShape3D
 var _choque_reloj: CollisionShape3D
 var _polvos: Array[Node3D] = []
@@ -226,15 +227,15 @@ func _bano(n: Node3D) -> void:
 	sangre.visible = false
 	senal = MeshInstance3D.new()
 	var qs := QuadMesh.new()
-	qs.size = Vector2(0.145, 0.145)
+	qs.size = Vector2(0.18, 0.18)
 	senal.mesh = qs
 	var ms := StandardMaterial3D.new()
 	ms.albedo_texture = load("res://arte/texturas/senal.png")
-	ms.albedo_color = Color(0.085, 0.004, 0.003)
+	ms.albedo_color = Color(0.13, 0.004, 0.003)
 	ms.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ms.roughness = 0.25
 	senal.material_override = ms
-	senal.position = Vector3(4.05, 1.075, -7.846)
+	senal.position = Vector3(4.05, 1.10, -7.846)
 	senal.rotation.z = 0.06
 	senal.visible = false
 	n.add_child(senal)
@@ -529,6 +530,7 @@ func _vacio(n: Node3D) -> void:
 		casa.caja("madera", Vector3(0, 0, 0.02), Vector3(0.05, 1.75, 0.05))
 		casa.caja("madera", Vector3(0, 0.25, 0.02), Vector3(1.5, 0.05, 0.05)))
 	v.reparent(n)
+	ventana = v
 	luz_ventana = _omni(n, Vector3(-4.7, 1.8, -1.10), Color(0.45, 0.62, 0.92), 0.55, 5.2)
 	luz_ventana.light_cull_mask = 1
 	_polvo(n)
@@ -679,10 +681,10 @@ func callar_reloj() -> void:
 
 
 ## Se mece sola, o se queda quieta.
-func mecer(cuanto: float) -> void:
+func mecer(cuanto: float, tarda := 0.4) -> void:
 	mecedora.visible = true
 	_choque_silla.set_deferred("disabled", false)
-	create_tween().tween_property(self, "_vaiven", cuanto, 0.4)
+	create_tween().tween_property(self, "_vaiven", cuanto, tarda)
 
 
 ## La mueve de lugar. Sin decir donde, regresa al suyo.

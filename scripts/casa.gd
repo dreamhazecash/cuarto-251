@@ -12,6 +12,8 @@ var _acum := {}
 # Cosas que se mueven o cambian durante el juego
 var silla: Node3D
 var cuadro_que_falta: Node3D
+var cuadros: Array[Node3D] = []
+var marco_246: Node3D       # el marco de la puerta, por dentro
 var radio: Node3D
 var antena: Node3D
 var antena_puesta: Node3D
@@ -277,7 +279,10 @@ func muro(eje_z: bool, fijo: float, desde: float, hasta: float, huecos := []) ->
 	for h: Array in huecos:
 		_tramo(eje_z, fijo, a, h[0] - h[1] * 0.5, 0.0)
 		_tramo(eje_z, fijo, h[0] - h[1] * 0.5, h[0] + h[1] * 0.5, h[2])
-		_marco(eje_z, fijo, h[0], h[1], h[2])
+		if fijo == -1.08 and h[0] == -2.0:
+			marco_246 = _aparte("Marco246", Vector3.ZERO, 0.0, func() -> void: _marco(eje_z, fijo, h[0], h[1], h[2]))
+		else:
+			_marco(eje_z, fijo, h[0], h[1], h[2])
 		a = h[0] + h[1] * 0.5
 	_tramo(eje_z, fijo, a, fin, 0.0)
 
@@ -667,7 +672,6 @@ func _cuarto_248() -> void:
 	antena.position = Vector3(5.06, 0.010, -5.02)
 	antena.rotation = Vector3(0, 1.22, 0)
 	brillito(antena, Vector3(0, 0.03, -0.10))
-	brillitos[oso] = []   # no es de metal: a oscuras no se ve, pero no brilla
 
 
 ## El brillito de lo que es de metal, cuando le pasa la luz.
@@ -717,6 +721,8 @@ func _lamina(archivo: String, pos: Vector3, giro: float, tam: Vector2, marco := 
 	mi.material_override = m
 	mi.position.z = 0.012
 	n.add_child(mi)
+	if marco:
+		cuadros.append(n)
 	return n
 
 
