@@ -3,6 +3,7 @@ extends Node3D
 ## La llegada: viento, neblina, arboles pelones y una casita como pura silueta. Solo se usa en el intro.
 
 var casa: Casa
+var mama: Mama
 var ambiente: Environment
 var hoja: Node3D
 var _negro: StandardMaterial3D
@@ -136,6 +137,7 @@ func _porche() -> void:
 	hoja.position = Vector3(-0.49, 0.45, -1.84)
 	casa._hoja()
 	casa._soltar(hoja)
+	casa._perilla(hoja)
 	casa._acum = antes
 	# adentro no se ve nada: negro
 	var m := StandardMaterial3D.new()
@@ -265,6 +267,10 @@ func _neblina() -> void:
 func _tono(c: Color) -> void:
 	for m: ShaderMaterial in [_bancos, _bajita]:
 		m.set_shader_parameter("tono", c * 1.22)
+	if is_instance_valid(mama):
+		# que la neblina del suelo se la coma poco a poco, sin raya
+		var n := (c * 1.15).lerp(Color.WHITE * c.get_luminance() * 1.15, 0.45).srgb_to_linear()
+		mama.pinta("niebla", Vector3(n.r, n.g, n.b) * lerpf(1.9, 0.62, clampf((c.get_luminance() - 0.17) / 0.28, 0.0, 1.0)))
 
 
 func _hojas() -> void:

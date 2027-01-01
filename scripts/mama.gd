@@ -6,43 +6,71 @@ signal pisa  # cada vez que un pie llega al suelo
 var material: ShaderMaterial
 var mano: Node3D           # su mano derecha
 var _cuerpo: Node3D
-var _brazo: Node3D
-var _manga_a: MeshInstance3D
-var _manga_b: MeshInstance3D
+var _mano2: Node3D
+var _mats: Array[ShaderMaterial] = []
+var _mangas: Array[MeshInstance3D] = []
+var _codos: Array[MeshInstance3D] = []
 var _piernas: Array[Node3D] = []
+var _rodillas: Array[Node3D] = []
 var _fase := 0.0
 var _vel := 0.0
 var _antes := Vector3.ZERO
+var _jala := Vector3.ZERO
 var _camina: Tween
 var _sube := 0.0  # la mano, para tocar la puerta
 var _pega := 0.0
 var _donde := Vector3(0.17, 1.40, -0.30)  # hasta donde levanta la mano
 var _gira := -PI / 2 + 0.30
-const HOMBRO := Vector3(0.172, 1.305, 0.005)
+const HOMBRO := Vector3(0.143, 1.320, 0.005)
 const MUNECA := Vector3(-0.011, -0.045, -0.140)
+const MUSLO := 0.43
+const PANTORRILLA := 0.466
+
+
+## La orilla y la fuerza cambian en todas sus partes a la vez.
+func pinta(que: String, v: Variant) -> void:
+	for m in _mats:
+		m.set_shader_parameter(que, v)
+
+
+func _sombra(cuelga := 99.0, largo := 0.4, aire := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/sombra.gdshader")
+	m.set_shader_parameter("cuelga", cuelga)
+	m.set_shader_parameter("largo", largo)
+	m.set_shader_parameter("aire", aire)
+	_mats.append(m)
+	return m
 
 
 func armar(casa: Casa) -> void:
-	material = ShaderMaterial.new()
-	material.shader = load("res://scripts/sombra.gdshader")
+	material = _sombra()
 	_cuerpo = Node3D.new()
 	add_child(_cuerpo)
-	casa.modelo(_cuerpo, "mama_cuerpo", material)
-	_brazo = Node3D.new()
-	_brazo.position = Vector3(-0.172, 1.305, 0.005)
-	_cuerpo.add_child(_brazo)
-	casa.modelo(_brazo, "mama_brazo", material)
+	casa.modelo(_cuerpo, "mama_cuerpo", _sombra(1.0, 0.6, 0.010))
+	casa.modelo(_cuerpo, "mama_pelo", _sombra(1.56, 0.40, 0.020))
 	for s: float in [-1.0, 1.0]:
 		var n := Node3D.new()
-		n.position = Vector3(s * 0.075, 0.888, 0.01)
+		n.position = Vector3(s * 0.060, 0.89, 0.01)
 		add_child(n)
-		casa.modelo(n, "mama_pierna", material)
+		casa.modelo(n, "mama_muslo", material)
 		_piernas.append(n)
+		var r := Node3D.new()
+		r.position.y = -MUSLO
+		n.add_child(r)
+		casa.modelo(r, "mama_bota", material)
+		_rodillas.append(r)
 	mano = Node3D.new()
 	add_child(mano)
 	casa.modelo(mano, "mama_mano", material)
-	_manga_a = _tubo(0.047, 0.043)
-	_manga_b = _tubo(0.043, 0.036)
+	_mano2 = Node3D.new()
+	add_child(_mano2)
+	casa.modelo(_mano2, "mama_mano", material).scale.x = -1.0
+	for i in 2:
+		_mangas.append(_tubo(0.0385, 0.038))
+		_mangas.append(_tubo(0.038, 0.041))
+		_codos.append(_bola(0.038))
+		_codos.append(_bola(0.0385))
 	_antes = global_position
 
 
@@ -51,9 +79,22 @@ func _tubo(a: float, b: float) -> MeshInstance3D:
 	c.top_radius = b
 	c.bottom_radius = a
 	c.height = 1.0
-	c.radial_segments = 14
+	c.radial_segments = 16
 	var m := MeshInstance3D.new()
 	m.mesh = c
+	m.material_override = material
+	add_child(m)
+	return m
+
+
+func _bola(r: float) -> MeshInstance3D:
+	var b := SphereMesh.new()
+	b.radius = r
+	b.height = r * 2.0
+	b.radial_segments = 16
+	b.rings = 8
+	var m := MeshInstance3D.new()
+	m.mesh = b
 	m.material_override = material
 	add_child(m)
 	return m
@@ -63,6 +104,16 @@ func _une(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	var y := b - a
 	var x := y.cross(Vector3(0.1, 0.2, 1.0)).normalized()
 	m.transform = Transform3D(Basis(x, y, x.cross(y).normalized()), (a + b) * 0.5)
+
+
+func _brazo(i: int, h: Vector3, m: Vector3, lado: float) -> void:
+	var codo := (h + m) * 0.5
+	var falta := sqrt(maxf(0.0, 0.262 * 0.262 - pow(h.distance_to(m) * 0.5, 2.0)))
+	codo += Vector3(0.35 * lado, -0.55, 0.75).normalized() * falta
+	_une(_mangas[i * 2], h, codo)
+	_une(_mangas[i * 2 + 1], codo, m)
+	_codos[i * 2].position = codo
+	_codos[i * 2 + 1].position = h
 
 
 func _process(dt: float) -> void:
@@ -75,24 +126,33 @@ func _process(dt: float) -> void:
 	if floori((_fase - PI / 2) / PI) != pie and _vel > 0.35:
 		pisa.emit()
 	var k := clampf(_vel / 1.1, 0.0, 1.0)
+	# el muslo va y viene; la rodilla se dobla solo cuando el pie va en el aire
+	var bajo := 0.0
 	for i in 2:
-		_piernas[i].rotation.x = sin(_fase + PI * i) * 0.40 * k
-	_cuerpo.position = Vector3(sin(_fase) * 0.012 * k, absf(cos(_fase)) * 0.022 * k - 0.012 * k, 0)
-	_cuerpo.rotation = Vector3(-0.03 * k, sin(_fase) * 0.05 * k, sin(_fase) * 0.018 * k)
-	_brazo.rotation.x = sin(_fase) * 0.42 * k
-	# la mano cuelga a su lado
-	var t := Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 - sin(_fase) * 0.35 * k, 0, 0)), Vector3(0.215, 0.60, -0.02 - sin(_fase) * 0.20 * k))
+		var f := _fase + PI * i
+		var vuelo := fposmod(f + PI / 2, TAU) / PI
+		var dobla := 0.06 + (0.95 * pow(sin(PI * pow(vuelo, 0.72)), 1.5) if vuelo < 1.0 else 0.10 * sin(PI * (vuelo - 1.0)))
+		var a := sin(f) * 0.36 * k + 0.05 * k
+		_piernas[i].rotation.x = a
+		_rodillas[i].rotation.x = -dobla * k
+		bajo = maxf(bajo, MUSLO * cos(a) + PANTORRILLA * cos(a - dobla * k))
+	for n in _piernas:
+		n.position.y = bajo
+	_cuerpo.position = Vector3(sin(_fase) * 0.014 * k, bajo - 0.896, 0)
+	_cuerpo.rotation = Vector3(-0.035 * k, sin(_fase) * 0.07 * k, sin(_fase) * 0.022 * k)
+	# el abrigo y el pelo se quedan un poco atras
+	_jala = _jala.lerp(Vector3(sin(_fase - 0.6) * 0.022, 0.0, 0.045) * k, minf(1.0, dt * 4.0))
+	for i in range(1, 3):
+		_mats[i].set_shader_parameter("jala", _jala)
+	# las manos cuelgan a los lados
+	var t := Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 - sin(_fase) * 0.35 * k, 0, 0)), Vector3(0.205, 0.655, -0.02 - sin(_fase) * 0.17 * k))
 	if _sube > 0.0:
 		t.origin = t.origin.lerp(_donde + Vector3(0, 0, -0.07 * _pega), _sube)
 		t.basis = Basis.from_euler(Vector3(lerpf(PI / 2 + 0.12, _gira, _sube), 0, 0))
 	mano.transform = t
-	var h := _cuerpo.transform * HOMBRO
-	var m := t * MUNECA
-	var codo := (h + m) * 0.5
-	var falta := sqrt(maxf(0.0, 0.27 * 0.27 - pow(h.distance_to(m) * 0.5, 2.0)))
-	codo += Vector3(0.35, -0.55, 0.75).normalized() * falta
-	_une(_manga_a, h, codo)
-	_une(_manga_b, codo, m)
+	_mano2.transform = Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 + sin(_fase) * 0.35 * k, 0, 0)), Vector3(-0.205, 0.655, -0.02 + sin(_fase) * 0.17 * k))
+	_brazo(0, _cuerpo.transform * HOMBRO, t * MUNECA, 1.0)
+	_brazo(1, _cuerpo.transform * (HOMBRO * Vector3(-1, 1, 1)), _mano2.transform * (MUNECA * Vector3(-1, 1, 1)), -1.0)
 
 
 ## Levanta la mano y toca.

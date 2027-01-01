@@ -35,9 +35,12 @@ var hoja_izq: Node3D
 var hoja_der: Node3D
 var lampara: OmniLight3D
 var puerta_251: Node3D
+var _bola_perilla: ArrayMesh
 var luz_251: OmniLight3D
-var linterna_piso: Node3D
 var pantalla_tele: StandardMaterial3D
+var tele_imagen: MeshInstance3D
+var foco_tele: OmniLight3D
+var mano_tele: Node3D
 
 
 func _ready() -> void:
@@ -52,6 +55,15 @@ func _ready() -> void:
 	_pasillo()
 	_huellas()
 	_soltar(self)
+	# lo del pasillo va en otra capa: la luna de los cuartos no lo toca
+	var n := Node3D.new()
+	n.name = "MaderaPasillo"
+	add_child(n)
+	_acum = _del_pasillo
+	_soltar(n)
+	_acum = {}
+	for h: MeshInstance3D in n.get_children():
+		h.layers = 2
 	cuartos = Cuartos.new()
 	cuartos.casa = self
 	add_child(cuartos)
@@ -98,6 +110,7 @@ func _materiales() -> void:
 	_mat("tela", 0.4)
 	_mat("alfombra", 1.1)
 	_liso("laton", Color(0.55, 0.41, 0.20), 0.36, 0.35)
+	_liso("perilla", Color(0.150, 0.112, 0.062), 0.46, 0.30)
 	_liso("fierro", Color(0.07, 0.065, 0.06), 0.5, 0.6)
 	_liso("negro", Color(0.012, 0.011, 0.01), 0.9)
 	_liso("sabana", Color(0.42, 0.39, 0.33), 0.95)
@@ -279,15 +292,13 @@ func _tramo(eje_z: bool, fijo: float, a: float, b: float, piso_y: float) -> void
 	pon.call("papel", maxf(piso_y, 0.0), ALTO, GRUESO)
 	pon.call("madera", ALTO - 0.11, ALTO, GRUESO + 0.09)
 	if piso_y == 0.0:
-		pon.call("madera", 0.0, 0.17, GRUESO + 0.05)
-		pon.call("madera", 0.17, 0.80, GRUESO + 0.02)
-		pon.call("madera", 0.80, 0.86, GRUESO + 0.07)
+		_dos_caras(eje_z, fijo, 0.0, 0.17, m, l, GRUESO + 0.05)
+		_dos_caras(eje_z, fijo, 0.17, 0.80, m, l, GRUESO + 0.02)
+		_dos_caras(eje_z, fijo, 0.80, 0.86, m, l, GRUESO + 0.07)
 		var n := int(l / 0.42)
 		for i in n:
 			var q := a + (i + 0.5) * l / n
-			var c2 := Vector3(fijo, 0.485, q) if eje_z else Vector3(q, 0.485, fijo)
-			var t2 := Vector3(GRUESO + 0.045, 0.63, 0.055) if eje_z else Vector3(0.055, 0.63, GRUESO + 0.045)
-			caja("madera", c2, t2)
+			_dos_caras(eje_z, fijo, 0.17, 0.80, q, 0.055, GRUESO + 0.045)
 		var cc := Vector3(fijo, ALTO * 0.5, m) if eje_z else Vector3(m, ALTO * 0.5, fijo)
 		choque(cc, Vector3(GRUESO, ALTO, l) if eje_z else Vector3(l, ALTO, GRUESO))
 
@@ -296,8 +307,26 @@ func _marco(eje_z: bool, fijo: float, c: float, w: float, h: float) -> void:
 	var g := GRUESO + 0.09
 	for s: float in [-1.0, 1.0]:
 		var q := c + s * (w * 0.5 + 0.02)
-		caja("madera", Vector3(fijo, h * 0.5, q) if eje_z else Vector3(q, h * 0.5, fijo), Vector3(g, h, 0.12) if eje_z else Vector3(0.12, h, g))
-	caja("madera", Vector3(fijo, h + 0.05, c) if eje_z else Vector3(c, h + 0.05, fijo), Vector3(g + 0.03, 0.15, w + 0.24) if eje_z else Vector3(w + 0.24, 0.15, g + 0.03))
+		_dos_caras(eje_z, fijo, 0.0, h, q, 0.12, g)
+	_dos_caras(eje_z, fijo, h - 0.025, h + 0.125, c, w + 0.24, g + 0.03)
+
+
+var _del_pasillo := {}
+
+
+## Madera pegada a un muro. En los del pasillo, cada cara va por su lado: la luna que entra
+## a los cuartos no hace sombra, y pintaba una raya azul del otro lado de la pared.
+func _dos_caras(eje_z: bool, fijo: float, y0: float, y1: float, m: float, l: float, g: float) -> void:
+	var y := (y0 + y1) * 0.5
+	if not eje_z or absf(fijo) != 1.08:
+		caja("madera", Vector3(fijo, y, m) if eje_z else Vector3(m, y, fijo), Vector3(g, y1 - y0, l) if eje_z else Vector3(l, y1 - y0, g))
+		return
+	for s: float in [-1.0, 1.0]:
+		var cuarto := _acum
+		if s != signf(fijo):
+			_acum = _del_pasillo
+		caja("madera", Vector3(fijo + s * g * 0.25, y, m), Vector3(g * 0.5, y1 - y0, l))
+		_acum = cuarto
 
 
 func _paredes() -> void:
@@ -330,20 +359,24 @@ func _escalera() -> void:
 	for i in 12:
 		var h := (i + 1) * 0.24
 		var z := -12.9 - i * 0.3
-		caja("madera", Vector3(0, h * 0.5, z), Vector3(1.98, h, 0.3))
+		var alto := minf(h, 1.4)  # mas alto que ancho, la veta saldria parada
+		caja("madera", Vector3(0, h - alto * 0.5, z), Vector3(1.98, alto, 0.3))
 		caja("madera", Vector3(0, h - 0.015, z + 0.02), Vector3(1.98, 0.035, 0.34))
 	choque(Vector3(0, 1.5, -13.2), Vector3(2.0, 3.0, 0.9))
-	# tres numeros a mano en las orillas, apenas se ven. De abajo hacia arriba: II, V, I
-	for m: Array in [[1, "II", 0.70, 0.06], [3, "V", -0.69, -0.09], [5, "I", 0.66, 0.05]]:
+	# tres numeros a mano, apenas se ven; los de arriba van pegados a la orilla, porque desde abajo
+	# el escalon de adelante tapa lo demas: de arriba para abajo, I en el
+	# penultimo y II en el quinto. La V, donde va el oso, en el cuarto de abajo para arriba
+	for m: Array in [[3, "V", -0.69, -0.09, 0.0011, 0.50, 0, 0.105], [7, "II", 0.66, 0.04, 0.0016, 0.72, 6, 0.150], [10, "I", -0.55, 0.05, 0.0016, 0.92, 9, 0.172]]:
 		var l := Label3D.new()
 		l.text = m[1]
-		l.font = load("res://arte/fuentes/PatrickHand-Regular.ttf")
+		l.font = load("res://arte/fuentes/%s.ttf" % ("PatrickHand-Regular" if m[1] == "V" else "ReenieBeanie"))
 		l.font_size = 96
-		l.pixel_size = 0.0016
-		l.outline_size = 0
-		l.modulate = Color(0.02, 0.012, 0.01, 0.86)
+		l.pixel_size = m[4]
+		l.outline_size = m[6]
+		l.outline_modulate = Color(0.02, 0.012, 0.01, m[5])
+		l.modulate = Color(0.02, 0.012, 0.01, m[5])
 		l.shaded = true
-		l.position = Vector3(m[2], m[0] * 0.24 + 0.105, -12.9 - m[0] * 0.3 + 0.153)
+		l.position = Vector3(m[2], m[0] * 0.24 + m[7], -12.9 - m[0] * 0.3 + 0.153)
 		l.rotation.z = m[3]
 		add_child(l)
 	for s: float in [-0.9, 0.9]:
@@ -356,8 +389,38 @@ func _hoja() -> void:
 	for y: float in [0.52, 1.52]:
 		for x: float in [0.27, 0.71]:
 			_tablero(Vector2(x, y), Vector2(0.33, 0.78), Vector2(0.25, 0.70), 0.0225, 0.0375)
-	caja("laton", Vector3(0.90, 1.0, 0), Vector3(0.05, 0.17, 0.056))
-	caja("laton", Vector3(0.88, 1.03, 0), Vector3(0.045, 0.045, 0.15))
+	# la chapa; la perilla la pone _perilla()
+	caja("perilla", Vector3(0.90, 0.995, 0), Vector3(0.058, 0.185, 0.050))
+	for s: float in [-1.0, 1.0]:
+		caja("negro", Vector3(0.90, 0.945, s * 0.0252), Vector3(0.008, 0.026, 0.0012))
+
+
+## Perilla vieja, redonda, por los dos lados.
+func _perilla(hoja: Node3D) -> void:
+	if _bola_perilla == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# perfil: radio y que tanto sale
+		var q: Array[Vector2] = [Vector2(0.027, 0.0), Vector2(0.027, 0.004), Vector2(0.014, 0.008), Vector2(0.011, 0.020), Vector2(0.012, 0.028), Vector2(0.021, 0.034), Vector2(0.029, 0.043), Vector2(0.031, 0.052), Vector2(0.028, 0.061), Vector2(0.018, 0.067), Vector2(0.0, 0.069)]
+		for i in q.size():
+			for j in 21:
+				var a := TAU * j / 20.0
+				st.set_uv(Vector2(j / 20.0, i * 0.1))
+				st.add_vertex(Vector3(cos(a) * q[i].x, sin(a) * q[i].x, q[i].y))
+		for i in q.size() - 1:
+			for j in 20:
+				var o := i * 21 + j
+				for k: int in [o, o + 21, o + 1, o + 1, o + 21, o + 22]:
+					st.add_index(k)
+		st.generate_normals()
+		_bola_perilla = st.commit()
+	for s: float in [0.0, PI]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _bola_perilla
+		mi.material_override = mats["perilla"]
+		mi.position = Vector3(0.90, 1.03, 0.025 * cos(s))
+		mi.rotation.y = s
+		hoja.add_child(mi)
 
 
 func puerta(pos: Vector3, giro: float, numero: String) -> Node3D:
@@ -367,6 +430,7 @@ func puerta(pos: Vector3, giro: float, numero: String) -> Node3D:
 		_hoja()
 		if numero != "":
 			caja("laton", Vector3(0.49, 1.99, s * 0.0253), Vector3(0.17, 0.085, 0.0055)))
+	_perilla(n)
 	# el choque va pegado a la hoja: si la puerta gira, el choque gira con ella
 	var b := StaticBody3D.new()
 	var f := CollisionShape3D.new()
@@ -457,10 +521,10 @@ func ver_cuarto(k: String, si: bool) -> void:
 func abrir_techo() -> void:
 	var antes := _acum
 	_acum = {}
-	caja("negro", Vector3(0, 3.092, -15.7), Vector3(1.60, 0.02, 1.9))
+	caja("negro", Vector3(0, 3.092, -15.35), Vector3(1.60, 0.02, 2.6))
 	for s: float in [-1.0, 1.0]:
-		caja("madera", Vector3(s * 0.83, 3.07, -15.7), Vector3(0.10, 0.08, 2.05))
-		caja("madera", Vector3(0, 3.07, -15.7 + s * 0.98), Vector3(1.75, 0.08, 0.10))
+		caja("madera", Vector3(s * 0.83, 3.07, -15.35), Vector3(0.10, 0.08, 2.75))
+		caja("madera", Vector3(0, 3.07, -15.35 + s * 1.33), Vector3(1.75, 0.08, 0.10))
 	var n := Node3D.new()
 	add_child(n)
 	_soltar(n)
@@ -488,32 +552,6 @@ func armar_linterna(padre: Node3D) -> StandardMaterial3D:
 	return lente
 
 
-## Alguien dejo una linterna tirada en el pasillo.
-func _linterna_piso() -> void:
-	linterna_piso = Node3D.new()
-	add_child(linterna_piso)
-	linterna_piso.position = Vector3(0.30, 0.036, -4.15)
-	linterna_piso.rotation = Vector3(0.05, 0.62, 0)
-	linterna_piso.scale = Vector3.ONE * 1.25
-	var lente := armar_linterna(linterna_piso)
-	lente.emission_energy_multiplier = 0.0
-	var l := SpotLight3D.new()
-	l.name = "Luz"
-	l.light_color = Color(1.0, 0.86, 0.64)
-	l.light_energy = 0.0
-	l.spot_range = 7.0
-	l.spot_angle = 34.0
-	l.spot_attenuation = 0.8
-	l.position = Vector3(0, 0.03, -0.12)
-	linterna_piso.add_child(l)
-	linterna_piso.set_meta("lente", lente)
-
-
-func prende_piso(f: float) -> void:
-	linterna_piso.get_node("Luz").light_energy = 5.0 * f
-	linterna_piso.get_meta("lente").emission_energy_multiplier = 2.2 * f
-
-
 func numero_puerta(p: Node3D, n: String) -> void:
 	for h in p.get_children():
 		if h is Label3D:
@@ -536,11 +574,11 @@ func _ventana(c: Vector3, dir: float) -> void:
 
 func _ventanas() -> void:
 	_ventana(Vector3(3.4, 1.65, -5.51), 1)
-	_omni(Vector3(3.4, 1.7, -4.7), Color(0.45, 0.62, 0.9), 0.22, 4.2)
+	_omni(Vector3(3.4, 1.7, -4.7), Color(0.45, 0.62, 0.9), 0.22, 4.2).light_cull_mask = 1
 	_ventana(Vector3(-3.6, 1.65, -9.91), 1)
-	_omni(Vector3(-3.6, 1.7, -9.0), Color(0.45, 0.62, 0.9), 0.20, 4.2)
+	_omni(Vector3(-3.6, 1.7, -9.0), Color(0.45, 0.62, 0.9), 0.20, 4.2).light_cull_mask = 1
 	_ventana(Vector3(3.3, 1.65, -12.31), 1)
-	_omni(Vector3(3.3, 1.7, -11.4), Color(0.45, 0.62, 0.9), 0.26, 4.2)
+	_omni(Vector3(3.3, 1.7, -11.4), Color(0.45, 0.62, 0.9), 0.26, 4.2).light_cull_mask = 1
 
 
 ## Cuarto de Luka: cama, oso, dibujo y la antena.
@@ -718,16 +756,41 @@ func _cuarto_249() -> void:
 	# el pedacito roto de donde iba la antena
 	tocon = cilindro(radio, "laton", Vector3(0.176, 0.338, -0.05), 0.0065, 0.0050, 0.060, Vector3(0, 0, -0.45))
 	foco_radio = _omni(Vector3(-5.0, 1.0, -7.62), Color(1.0, 0.56, 0.2), 0.0, 3.6)
+	foco_radio.light_cull_mask = 1
 	# tele
 	var tele := _aparte("Tele", Vector3(-5.25, 0, -9.42), deg_to_rad(48), func() -> void:
 		caja("madera", Vector3(0, 0.22, 0), Vector3(0.62, 0.44, 0.44))
 		caja("madera", Vector3(0, 0.70, 0), Vector3(0.66, 0.50, 0.44))
 		caja("negro", Vector3(-0.07, 0.71, 0.215), Vector3(0.47, 0.41, 0.02))
 		caja("pantalla", Vector3(-0.07, 0.71, 0.222), Vector3(0.42, 0.35, 0.02))
-		caja("laton", Vector3(0.245, 0.62, 0.222), Vector3(0.10, 0.16, 0.01)))
+		caja("perilla", Vector3(0.245, 0.62, 0.222), Vector3(0.10, 0.16, 0.01)))
 	for y: float in [0.76, 0.85]:
 		cilindro(tele, "negro", Vector3(0.245, y, 0.235), 0.026, 0.022, 0.03, Vector3(PI / 2, 0, 0))
 	choque(Vector3(-5.25, 0.5, -9.42), Vector3(0.8, 1.0, 0.8))
+	var qt := QuadMesh.new()
+	qt.size = Vector2(0.42, 0.35)
+	tele_imagen = MeshInstance3D.new()
+	tele_imagen.mesh = qt
+	var mt := ShaderMaterial.new()
+	mt.shader = load("res://scripts/tele.gdshader")
+	if ResourceLoader.exists("res://arte/texturas/cinta.png"):
+		mt.set_shader_parameter("cinta", load("res://arte/texturas/cinta.png"))
+	tele_imagen.material_override = mt
+	tele_imagen.position = Vector3(-0.07, 0.71, 0.2335)
+	tele_imagen.visible = false
+	tele.add_child(tele_imagen)
+	# la mano que se agarra de la orilla de abajo
+	mano_tele = Node3D.new()
+	mano_tele.position = Vector3(-0.03, 0.548, 0.236)
+	mano_tele.visible = false
+	tele.add_child(mano_tele)
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(0.016, 0.014, 0.014)
+	mm.roughness = 0.85
+	mm.metallic_specular = 0.25
+	modelo(mano_tele, "mama_agarra", mm).scale = Vector3.ONE * 1.22
+	foco_tele = _omni(Vector3(-4.85, 0.85, -9.05), Color(0.62, 0.74, 0.86), 0.0, 3.8)
+	foco_tele.light_cull_mask = 1
 	var s1 := _aparte("Silla2", Vector3(-4.7, 0, -8.55), deg_to_rad(-150), _silla)
 	s1.name = "SillaRadio"
 	choque(Vector3(-4.7, 0.4, -8.55), Vector3(0.4, 0.8, 0.4))
@@ -774,7 +837,6 @@ func _pasillo() -> void:
 	cuadro_que_falta = _lamina("retrato2", Vector3(-0.985, 1.72, -5.5), PI / 2, Vector2(0.46, 0.61))
 	_lamina("retrato3", Vector3(0.985, 1.72, -8.4), -PI / 2, Vector2(0.46, 0.61))
 	_lamina("retrato3", Vector3(-0.985, 1.72, -9.6), PI / 2, Vector2(0.46, 0.61))
-	_linterna_piso()
 	# lamparita de pared, la unica que sirve
 	cilindro(self, "laton", Vector3(0.93, 1.90, -1.0), 0.03, 0.05, 0.10)
 	caja("laton", Vector3(0.96, 1.86, -1.0), Vector3(0.09, 0.14, 0.09))

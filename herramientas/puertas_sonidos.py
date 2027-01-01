@@ -23,7 +23,7 @@ for n,a,b in(('azota_251',8.80,10.35),('azota_bano',4.86,6.20),('azota_final',1.
     q=cuerpo(corta(z,a,b,.01,.4)); guarda(n,np.tanh(q/abs(q).max()*1.7),.97)
 # --- rechinidos
 r=fil(lee_('rechinido')[int(.26*F):int(2.92*F)],'highpass',110); r=orilla(r,.04,.12); r/=abs(r).max()
-guarda('rechina_251',sala(orilla(nv(r,.76),.10,.35),1.2,2800,.22),.80)              # el 251, pesada
+# la del 251 sale de cuarto_251_sonidos.py
 guarda('rechina_mucho',orilla(r,.03,.10),.80)                                       # el radio: tal cual
 guarda('rechina_menos',corta(r,.95,2.15,.10,.35),.62)                               # el bano
 guarda('rechina_poco1',corta(r,1.55,2.10,.12,.25),.40); guarda('rechina_poco2',corta(r,.62,1.05,.10,.22),.40); guarda('rechina_poco3',corta(r,2.05,2.58,.12,.25),.40)

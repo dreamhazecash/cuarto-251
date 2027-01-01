@@ -30,6 +30,16 @@ var _t := 0.0
 var _vaiven := 0.0
 const ESPEJO := Vector3(2.95, 1.50, -7.80)
 const SILLA := Vector3(-3.45, 0, -1.62)
+const TAPA := Vector3(4.02, 0.785, -7.732)
+var tapa_tanque: MeshInstance3D
+var archivos: Array[Node3D] = []
+var archivo_abierto: Array[bool] = []
+var rayita: MeshInstance3D
+var luz_rayita: OmniLight3D
+var linterna: Node3D       # la dejaron prendida en el penultimo cajon
+var luz_asoma: OmniLight3D  # lo que se sale de la oficina al pasillo
+var _foco: SpotLight3D
+var _lente: StandardMaterial3D
 const RELOJ := Vector3(-5.60, 0, -4.35)
 
 
@@ -94,6 +104,28 @@ func _bano(n: Node3D) -> void:
 	casa.modelo(n, "tina", rosa).position = Vector3(4.96, 0, -6.80)
 	casa.modelo(n, "lavabo", rosa).position = Vector3(2.95, 0, -7.62)
 	casa.modelo(n, "inodoro", rosa).position = Vector3(4.02, 0, -7.50)
+	# el deposito: la tapa se quita, y adentro hay agua
+	tapa_tanque = casa.modelo(n, "tapa_tanque", rosa)
+	tapa_tanque.position = TAPA
+	var agua := MeshInstance3D.new()
+	var qa := QuadMesh.new()
+	qa.size = Vector2(0.376, 0.118)
+	agua.mesh = qa
+	var ma := StandardMaterial3D.new()
+	ma.albedo_color = Color(0.05, 0.055, 0.035, 0.55)
+	ma.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ma.roughness = 0.08
+	agua.material_override = ma
+	agua.rotation.x = -PI / 2
+	agua.position = Vector3(4.02, 0.728, -7.735)
+	n.add_child(agua)
+	casa.caja("fierro", Vector3(4.02, 0.690, -7.735), Vector3(0.38, 0.01, 0.12))
+	llave = Node3D.new()
+	hacer_llave(llave)
+	n.add_child(llave)
+	llave.position = Vector3(4.00, 0.744, -7.772)
+	llave.rotation = Vector3(-0.35, PI / 2, 0)
+	casa.cilindro(n, "perilla", Vector3(3.93, 0.742, -7.735), 0.004, 0.004, 0.17, Vector3(0, 0, PI / 2 - 0.12))
 	var hueso: StandardMaterial3D = rosa.duplicate()
 	hueso.albedo_color = Color(0.30, 0.27, 0.20)
 	hueso.uv1_scale = Vector3.ONE * 1.7
@@ -317,11 +349,6 @@ func _oficina(n: Node3D) -> void:
 		g.position = Vector3(0.36, y, z)
 		cajones.append(g)
 		cajon_abierto.append(false)
-	llave = Node3D.new()
-	hacer_llave(llave)
-	add_child(llave)
-	llave.visible = false
-	llave.rotation = Vector3(0, 0.9, PI / 2)
 	# silla de oficina
 	silla_oficina = casa._aparte("SillaOficina", Vector3(-5.42, 0, -13.05), 0.9, casa._silla)
 	silla_oficina.reparent(n)
@@ -357,10 +384,7 @@ func _oficina(n: Node3D) -> void:
 	casa.choque(l + Vector3(0, 1.0, 0), Vector3(1.55, 2.0, 0.40))
 	# archivero
 	var a := Vector3(-1.75, 0, -13.60)
-	casa.caja("fierro", a + Vector3(0, 0.66, 0), Vector3(0.46, 1.32, 0.56))
-	for i in 4:
-		casa.caja("fierro", a + Vector3(0, 0.18 + i * 0.32, 0.285), Vector3(0.41, 0.29, 0.02))
-		casa.caja("laton", a + Vector3(0, 0.22 + i * 0.32, 0.305), Vector3(0.12, 0.02, 0.03))
+	_archivero(n, a)
 	casa.choque(a + Vector3(0, 0.66, 0), Vector3(0.48, 1.4, 0.60))
 	# reloj parado a las 2:51
 	var r := Vector3(-5.77, 2.05, -12.1)
@@ -374,6 +398,89 @@ func _oficina(n: Node3D) -> void:
 	casa.caja("alfombra", Vector3(-3.6, 0.004, -11.9), Vector3(1.5, 0.010, 2.0))
 
 
+## De abajo hacia arriba. La lampara esta en el penultimo de arriba a abajo.
+func _archivero(n: Node3D, a: Vector3) -> void:
+	for s: float in [-1.0, 1.0]:
+		casa.caja("fierro", a + Vector3(s * 0.221, 0.66, 0), Vector3(0.018, 1.32, 0.56))
+	casa.caja("fierro", a + Vector3(0, 0.66, -0.271), Vector3(0.44, 1.32, 0.018))
+	for i in 5:
+		casa.caja("fierro", a + Vector3(0, 0.014 + i * 0.322, 0), Vector3(0.44, 0.026, 0.56))
+	for i in 4:
+		var g := casa._aparte("Archivo%d" % i, Vector3.ZERO, 0.0, func() -> void:
+			casa.caja("fierro", Vector3.ZERO, Vector3(0.424, 0.288, 0.018))
+			casa.caja("fierro", Vector3(0, 0, 0.010), Vector3(0.376, 0.240, 0.006))
+			casa.caja("perilla", Vector3(0, 0.030, 0.030), Vector3(0.120, 0.016, 0.012))
+			for s: float in [-1.0, 1.0]:
+				casa.caja("perilla", Vector3(s * 0.052, 0.030, 0.020), Vector3(0.012, 0.016, 0.024))
+				casa.caja("fierro", Vector3(s * 0.196, -0.045, -0.255), Vector3(0.008, 0.16, 0.49))
+			casa.caja("perilla", Vector3(0, 0.088, 0.014), Vector3(0.092, 0.050, 0.003))
+			casa.caja("papelito", Vector3(0, 0.088, 0.016), Vector3(0.078, 0.036, 0.002))
+			casa.caja("fierro", Vector3(0, -0.122, -0.255), Vector3(0.39, 0.008, 0.49))
+			casa.caja("fierro", Vector3(0, -0.045, -0.500), Vector3(0.39, 0.16, 0.008))
+			if i == 1:
+				for j in 3:
+					casa.caja("papelito", Vector3.ZERO, Vector3(0.24, 0.015, 0.31), Transform3D(Basis(Vector3.UP, 0.10 - 0.13 * j), Vector3(0.01 * j, -0.113 + 0.016 * j, -0.31)))
+			else:
+				for j in [5, 3, 0, 7][i]:
+					casa.caja("papelito", Vector3.ZERO, Vector3(0.33, 0.19, 0.004), Transform3D(Basis(Vector3.RIGHT, -0.16 - 0.03 * (j % 3)), Vector3(0.006 * (j % 2), -0.030 - 0.01 * (j % 3), -0.45 + j * 0.055))))
+		g.reparent(n, false)
+		g.position = a + Vector3(0, 0.175 + i * 0.322, 0.285)
+		archivos.append(g)
+		archivo_abierto.append(false)
+	# la rayita de luz que sale de ese cajon
+	archivos[1].position.z += 0.016
+	rayita = MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.400, 0.007, 0.004)
+	rayita.mesh = b
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.84, 0.55)
+	rayita.material_override = m
+	n.add_child(rayita)
+	rayita.position = a + Vector3(0, 0.175 + 0.322 + 0.1485, 0.286)
+	luz_rayita = _omni(n, a + Vector3(0, 0.175 + 0.322 + 0.175, 0.345), Color(1.0, 0.80, 0.52), 0.5, 3.2)
+	luz_asoma = _omni(self, Vector3(-1.75, 0.66, -12.10), Color(1.0, 0.80, 0.52), 0.0, 5.0)
+	luz_asoma.shadow_enabled = true  # que solo salga por la puerta
+	linterna = Node3D.new()
+	archivos[1].add_child(linterna)
+	linterna.position = Vector3(0.0, -0.040, -0.36)
+	linterna.rotation = Vector3(0.02, PI / 2 + 0.35, 0)
+	linterna.scale = Vector3.ONE * 1.35
+	_lente = casa.armar_linterna(linterna)
+	_foco = SpotLight3D.new()
+	_foco.light_color = Color(1.0, 0.86, 0.64)
+	_foco.spot_range = 7.0
+	_foco.spot_angle = 34.0
+	_foco.spot_attenuation = 0.8
+	_foco.position = Vector3(0, 0.03, -0.12)
+	linterna.add_child(_foco)
+	brilla(0.0)
+
+
+## Cerrado, nada mas se le sale una rayita. Abierto, alumbra el cajon. Ya sin lampara, nada.
+func brilla(f: float) -> void:
+	if not linterna.visible:
+		f = 0.0
+	var cerrado := f if not archivo_abierto[1] else 0.0
+	rayita.visible = cerrado > 0.02
+	luz_rayita.visible = f > 0.02
+	# al abrirlo, la luz queda adentro del cajon
+	luz_rayita.position = archivos[1].position + (Vector3(0, 0.1755, 0.06) if not archivo_abierto[1] else Vector3(0.04, 0.10, -0.24))
+	rayita.material_override.albedo_color = Color(1.0, 0.84, 0.55) * cerrado
+	luz_rayita.light_energy = (0.5 if not archivo_abierto[1] else 0.75) * f
+	luz_asoma.visible = f > 0.02 and casa.puertas["245"].abierta
+	luz_asoma.light_energy = 2.6 * f
+	_foco.visible = f > 0.02 and archivo_abierto[1]
+	_foco.light_energy = 2.75 * f
+	_lente.emission_energy_multiplier = 1.2 * f
+
+
+func mover_archivo(i: int) -> void:
+	archivo_abierto[i] = not archivo_abierto[i]
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(archivos[i], "position:z", -13.60 + 0.285 + (0.40 if archivo_abierto[i] else 0.0), 0.65)
+
+
 func hacer_llave(padre: Node3D) -> void:
 	var o := TorusMesh.new()
 	o.inner_radius = 0.012
@@ -382,19 +489,27 @@ func hacer_llave(padre: Node3D) -> void:
 	o.ring_segments = 8
 	var m := MeshInstance3D.new()
 	m.mesh = o
-	m.material_override = casa.mats["laton"]
+	m.material_override = casa.mats["perilla"]
 	m.position.z = 0.030
 	m.rotation.z = PI / 2
 	padre.add_child(m)
-	casa.cilindro(padre, "laton", Vector3(0, 0, -0.030), 0.0045, 0.0045, 0.085, Vector3(PI / 2, 0, 0))
+	casa.cilindro(padre, "perilla", Vector3(0, 0, -0.030), 0.0045, 0.0045, 0.085, Vector3(PI / 2, 0, 0))
 	for z: float in [-0.066, -0.052]:
 		var b := BoxMesh.new()
 		b.size = Vector3(0.004, 0.022, 0.008)
 		var d := MeshInstance3D.new()
 		d.mesh = b
-		d.material_override = casa.mats["laton"]
+		d.material_override = casa.mats["perilla"]
 		d.position = Vector3(0, -0.012, z)
 		padre.add_child(d)
+
+
+## Levanta la tapa del deposito y la deja atravesada.
+func quita_tapa() -> void:
+	var t := create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(tapa_tanque, "position", TAPA + Vector3(0, 0.07, 0), 0.45)
+	t.tween_property(tapa_tanque, "position", TAPA + Vector3(0.235, 0.030, 0.010), 0.55)
+	t.parallel().tween_property(tapa_tanque, "rotation", Vector3(0, 0.16, -0.10), 0.55)
 
 
 func mover_cajon(i: int) -> void:
@@ -414,6 +529,7 @@ func _vacio(n: Node3D) -> void:
 		casa.caja("madera", Vector3(0, 0.25, 0.02), Vector3(1.5, 0.05, 0.05)))
 	v.reparent(n)
 	luz_ventana = _omni(n, Vector3(-4.7, 1.8, -1.10), Color(0.45, 0.62, 0.92), 0.55, 5.2)
+	luz_ventana.light_cull_mask = 1
 	_polvo(n)
 	mecedora = casa._aparte("Mecedora", SILLA, 0.0, func() -> void:
 		casa.caja("madera", Vector3(0, 0.44, 0), Vector3(0.52, 0.035, 0.48))

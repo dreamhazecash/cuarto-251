@@ -64,7 +64,7 @@ func _ready() -> void:
 	luz.shadow_bias = 0.30
 	luz.shadow_normal_bias = 1.0
 	luz.light_specular = 0.35
-	luz.light_cull_mask = 1
+	luz.light_cull_mask = 3
 	camara.add_child(luz)
 	luz.position = Vector3(0.10, -0.10, -0.05)
 	relleno = OmniLight3D.new()

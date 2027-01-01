@@ -1,4 +1,4 @@
-# Esculpe el oso y la mama; guarda original fino y version ligera en OBJ.
+# Esculpe el oso; guarda original fino y version ligera en OBJ.
 import numpy as np, os, fast_simplification as fs
 from skimage.measure import marching_cubes
 from scipy.ndimage import map_coordinates
@@ -37,27 +37,3 @@ def oso(p):
     return d+.0016*np.sin(p[...,0]*300)*np.sin(p[...,1]*280)*np.sin(p[...,2]*310)
 esculpe('oso',oso,(-.17,-.03,-.10),(.17,.35,.19),.0035,2400,4)
 # (las manos se hacen en manos.py)
-# ---- intro: la mama, solo para verse como sombra. Camina hacia -Z.
-def sec(p,tabla):  # cuerpo por rebanadas: y, medio ancho, medio fondo, centro z
-    T=np.array(tabla,float); y=p[...,1]; w=np.interp(y,T[:,0],T[:,1]); f=np.interp(y,T[:,0],T[:,2]); c=np.interp(y,T[:,0],T[:,3])
-    q=np.hypot(p[...,0]/w,(p[...,2]-c)/f); return np.maximum((q-1)*np.minimum(w,f)*.8,np.maximum(T[0,0]-y,y-T[-1,0]))
-def m_cuerpo(p):
-    an=np.arctan2(p[...,0],p[...,2]); baja=np.clip((1.0-p[...,1])/.5,0,1)
-    d=sec(p,[(.50,.235,.185,.02),(.62,.215,.17,.015),(.80,.188,.15,.01),(.93,.168,.128,.01),(1.03,.135,.105,.005),(1.10,.128,.100,0),(1.20,.150,.108,-.005),(1.29,.170,.098,0),(1.345,.150,.080,.005),(1.385,.085,.062,.005),(1.41,.05,.05,0)])
-    d=d-.012*np.sin(an*7+p[...,1]*3)*baja
-    for s in(-1,1): d=smin(d,cap(p,(s*.10,1.345,.005),(s*.172,1.305,.005),.040,.047),.03)
-    d=smin(d,cap(p,(0,1.33,.012),(0,1.47,-.012),.047,.043),.03)
-    d=smin(d,eli(p,(0,1.545,-.018),(.074,.108,.094)),.02)
-    pelo=eli(p,(0,1.565,.004),(.092,.102,.104)); pelo=smin(pelo,cap(p,(0,1.53,.045),(0,1.36,.066),.086,.082),.04)
-    for s in(-1,1): pelo=smin(pelo,cap(p,(s*.058,1.52,.012),(s*.082,1.32,.040),.046,.034),.03)
-    pelo=smin(pelo,cap(p,(.01,1.36,.080),(.02,1.24,.092),.070,.036),.03); pelo=pelo-.004*np.sin(an*13+p[...,1]*30)
-    return smin(d,pelo,.008)
-def m_pierna(p):  # cuelga de la cadera
-    d=smin(cap(p,(0,0,0),(0,-.42,.0),.070,.050),cap(p,(0,-.42,0),(0,-.80,.022),.050,.032),.03)
-    d=smin(d,cap(p,(0,-.835,.030),(0,-.862,-.120),.030,.026),.02); d=smin(d,cap(p,(0,-.80,.03),(0,-.865,.040),.030,.028),.015); return np.maximum(d,-.888-p[...,1])
-def m_brazo(p):
-    d=smin(cap(p,(0,0,0),(-.03,-.27,.02),.047,.042),cap(p,(-.03,-.27,.02),(-.035,-.51,-.035),.043,.039),.02)
-    return smin(d,smin(eli(p,(-.033,-.59,-.05),(.016,.050,.036)),cap(p,(-.033,-.62,-.05),(-.026,-.685,-.045),.017,.010),.012),.012)
-esculpe('mama_cuerpo',m_cuerpo,(-.29,.47,-.24),(.29,1.70,.26),.007,3200,2)
-esculpe('mama_pierna',m_pierna,(-.09,-.92,-.17),(.09,.09,.10),.005,700)
-esculpe('mama_brazo',m_brazo,(-.10,-.72,-.12),(.07,.07,.09),.005,800)

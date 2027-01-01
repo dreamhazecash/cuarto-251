@@ -350,7 +350,7 @@ func _jugar() -> void:
 	_despierta_251()
 
 
-## Parado frente a la puerta por la que ella entro. Como si nada hubiera pasado.
+## Cuando ya vio el inicio, o todo empieza de nuevo: parado frente a la puerta por la que ella entro.
 func _despierta_251() -> void:
 	etapa = "inicio"
 	jugador.position = Vector3(0.20, 0, -2.0)
@@ -360,10 +360,8 @@ func _despierta_251() -> void:
 	await fundir(0.0, 2.6)
 	await esperar(0.5)
 	tocar("luka_mami", -1)
-	controles.visibles = true
 	controles.jugando = true
-	jugador.activo = true
-	etapa = "puerta_251"
+	_suelta()
 
 
 ## Los pasos de ella caen cuando su pie toca el suelo.
@@ -408,6 +406,8 @@ func _intro() -> void:
 	mama.armar(casa)
 	mama.position = _junto(-0.66, 1.55)
 	mama.pisa.connect(_paso_mama)
+	afuera.mama = mama
+	afuera._tono(Exterior.CIELO)
 	# negro. Lo ultimo que le dijo, y luego nada
 	await esperar(0.6)
 	tocar("te_amo", 1)
@@ -452,7 +452,7 @@ func _intro() -> void:
 	jugador.paso_guiado = 0.95
 	mama.ir(Vector3(59.95, 0.45, -3.3), 2.6)
 	# lo negro se la traga
-	create_tween().tween_method(func(f: float) -> void: mama.material.set_shader_parameter("fuerza", f), 0.07, 0.0, 1.6)
+	create_tween().tween_method(func(f: float) -> void: mama.pinta("fuerza", f), 0.07, 0.0, 1.6)
 	await esperar(0.9)
 	jugador.destino = Vector3(60.12, 0.45, -1.3)
 	await esperar(0.8)
@@ -464,9 +464,11 @@ func _intro() -> void:
 	viento.stream.loop = true
 	viento.volume_db = -10.0
 	viento.play()
-	mama.material.set_shader_parameter("orilla", Color(0.75, 0.48, 0.26))
-	mama.material.set_shader_parameter("fuerza", 0.07)
-	jugador._libre = Vector2.ZERO
+	mama.pinta("orilla", Color(0.75, 0.48, 0.26))
+	mama.pinta("fuerza", 0.07)
+	mama.pinta("niebla", Vector3.ZERO)
+	controles.solo_mirar = false  # aqui adentro todo es pelicula
+	jugador._libre = Vector2(0, 0.10)
 	jugador.position = Vector3(0.45, 0, 0.45)
 	jugador.destino = jugador.position
 	mama.quieta()
@@ -489,9 +491,11 @@ func _intro() -> void:
 	_lamp = 1.0
 	await esperar(1.6)
 	jugador.paso_guiado = 0.8
-	jugador.destino = Vector3(0.72, 0, -0.78)
+	# va atras de ella y se queda a su espalda, viendola para arriba
+	jugador.destino = Vector3(0.68, 0, -1.25)
 	mama.ir(Vector3(-0.50, 0, -1.44), 2.0)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", 0.72, 2.2)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", 1.27, 2.3)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2(0, 0.17), 2.3)
 	await esperar(1.2)
 	mama.ver(Vector3(-1.4, 0, -1.44), 0.9)
 	await esperar(1.1)
@@ -507,11 +511,12 @@ func _intro() -> void:
 	Ritmo.mueve(casa.puerta_251, deg_to_rad(8), "rechina_251")
 	create_tween().set_trans(Tween.TRANS_SINE).tween_method(casa.brillo, 0.0, 1.0, 3.0)
 	# entra a ver algo
-	await esperar(3.7)
+	await esperar(3.0)
 	for i in 8:
 		get_tree().create_timer(i * 0.36, false).timeout.connect(tocar.bind("paso_luka%d" % (1 + i % 3), -3 - i, Vector3(-0.4 - i * 0.6, 0.2, -2.0 - i * 0.3), 3.0))
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", 0.90, 1.6)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 50.0, 2.6)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", 1.12, 1.8)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2(0, 0.02), 2.4)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 58.0, 2.6)
 	await mama.ir(Vector3(-0.95, 0, -1.98), 0.75)
 	var frente := Cuartos.RELOJ + Vector3(0.68, 0, 0.0)
 	mama.ver(frente, 0.35)
@@ -519,62 +524,94 @@ func _intro() -> void:
 	va.tween_property(mama, "global_position", frente, 2.3)
 	await va.finished
 	mama.ver(Cuartos.RELOJ, 0.5)
-	# se para en seco, viendo el reloj. En cuanto el se mueve tantito, la puerta se azota
-	await esperar(1.1)
-	jugador.guiado = false
-	jugador.camara.rotation.x = jugador._libre.y
-	controles.solo_mirar = false
-	controles.visibles = true
-	jugador.activo = true
+	# se para en seco, viendo el reloj. Y la puerta se empieza a cerrar sola
+	await esperar(1.3)
 	etapa = "corre"
-	_miedo_meta = 0.6
-	var aqui := jugador.position
-	var va_en := 0.0
-	while true:
-		await cuadro()
-		va_en += get_process_delta_time()
-		var movio := jugador.position.distance_to(aqui)
-		# que la este viendo; si se va para otro lado, de todos modos la oye
-		if (movio > 0.16 and jugador.ve(Vector3(-0.95, 1.1, -2.0), 0.62)) or movio > 0.9 or va_en > 12.0:
-			break
-	# el golpe se oye justo cuando pega
-	tocar("azota_251", 6, Vector3(-0.9, 1.2, -2.0), 5.0)
-	var t := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_property(casa.puerta_251, "rotation:y", -PI / 2, 0.13)
+	controles.solo_mirar = false
+	var hoja := Vector3(-0.9, 1.2, -2.0)
+	tocar("rechina_cierra_251", 4, hoja, 4.0)
+	var t := create_tween()
+	t.tween_property(casa.puerta_251, "rotation:y", deg_to_rad(-38), 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_property(casa.puerta_251, "rotation:y", -PI / 2, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await esperar(0.42)
+	# la ve cerrarse y corre
+	_miedo_meta = 0.7
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2.ZERO, 0.25)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", PI / 2, 0.55)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 68.0, 0.5)
+	jugador.paso_guiado = 2.3
+	jugador.destino = Vector3(-0.02, 0, -1.62)  # hasta aqui no le pega la puerta
 	await t.finished
-	etapa = "silencio"
-	jugador.quieto = true
+	# se azota en su cara
+	tocar("azota_251", 6, hoja, 5.0)
 	jugador.susto = 1.0
 	mama.queue_free()
 	mama = null
 	casa.brillo(0.0)
 	c.aquella_noche(false)
+	_lamp = 0.35
 	create_tween().tween_property(jugador, "susto", 0.0, 0.7)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 68.0, 1.4)
-	_lamp = 0.25
-	_miedo_meta = 0.75
-	await esperar(2.8)
+	await esperar(0.12)
+	jugador.destino = Vector3(-0.28, 0, -2.0)
+	while jugador.position.distance_to(jugador.destino) > 0.02:
+		await cuadro()
+	# la jala y no abre
+	await esperar(0.35)
+	await _jala_251("cerrada_fuerte", 3, 0.75)
+	await esperar(0.35)
+	tocar("luka_mama_que", 1)     # ¿mama?
+	await esperar(1.75)
+	await _jala_251("cerrada_sacude", 5, 1.0)
+	tocar("luka_mama_grita", 4)   # ¡MAMA!
+	_lamp = 0.15
+	await esperar(0.25)
 	_lamp = 1.0
-	tocar("luka_mami", 0)
-	await esperar(0.8)
-	jugador.quieto = false
-	etapa = "puerta_251"
-
-
-## Tiene seguro hasta que aparezca la llave.
-func _abrir_251() -> void:
-	etapa = "pared"
-	var m := casa.manija("246")
-	tocar("cerrada1", 1, m)
-	await esperar(2.1)
-	tocar("cerrada2", 1, m)
-	_sacude(casa.puerta_251, -PI / 2)
-	await esperar(1.5)
+	await esperar(2.6)
 	_dijo_mama = true
-	tocar("luka_mama", 0)
-	await esperar(2.0)
-	_prende_piso()
+	_suelta()
+
+
+## Jala la puerta con todo. Se sacude, pero no abre.
+func _jala_251(sonido: String, veces: int, fuerza: float) -> void:
+	tocar(sonido, 3, casa.manija("246"), 3.0)
+	_sacude(casa.puerta_251, -PI / 2, veces)
+	for i in veces:
+		jugador.susto = fuerza * (1.0 - 0.12 * i)
+		create_tween().tween_property(jugador, "susto", 0.0, 0.16)
+		await esperar(0.19)
+	await esperar(0.25)
+
+
+## Ahora si: empieza el juego. Ninguna puerta tiene seguro, menos esa.
+func _suelta() -> void:
+	jugador.guiado = false
+	jugador.camara.rotation.x = jugador._libre.y
+	controles.solo_mirar = false
+	controles.visibles = true
+	jugador.activo = true
+	_miedo_meta = 0.45
 	etapa = "buscar_linterna"
+	_llama_oficina()
+
+
+## Alla al fondo rechina una puerta y se sale tantita luz. Cada rato vuelve a tronar, hasta que vaya.
+func _llama_oficina() -> void:
+	var c := casa.cuartos
+	await esperar(1.6)
+	if not casa.puertas["245"].abierta:
+		_rechina("245", true, "rechina_poco1", 3)
+	var t := 0.0
+	var toca := 7.0
+	while etapa == "buscar_linterna":
+		await cuadro()
+		t += get_process_delta_time()
+		toca -= get_process_delta_time()
+		var falso := sin(t * 2.1) + sin(t * 5.3) + sin(t * 13.0) < -1.5
+		c.brilla(0.18 if falso or (toca < 0.35 and int(toca * 14.0) % 2 == 0) else 1.0)
+		if toca <= 0.0:
+			toca = randf_range(9.0, 13.0)
+			if not c.archivo_abierto[1]:
+				tocar("clic", 4, c.archivos[1].global_position, 5.0)
 
 
 ## La puerta se mueve tantito, pero no abre.
@@ -585,19 +622,11 @@ func _sacude(p: Node3D, cerrada: float, veces := 2) -> void:
 		t.tween_property(p, "rotation:y", cerrada, 0.08)
 
 
-## Una linterna tirada se prende sola, mas adentro del pasillo.
-func _prende_piso() -> void:
-	tocar("clic", 0, casa.linterna_piso.global_position, 5.0)
-	for f: float in [0.6, 0.0, 0.9, 0.2, 1.0]:
-		casa.prende_piso(f)
-		await esperar(0.09)
-
-
 func _agarrar_linterna() -> void:
 	etapa = "linterna"
 	tocar("metal", -10)
-	casa.prende_piso(0.0)
-	casa.linterna_piso.visible = false
+	casa.cuartos.linterna.visible = false
+	casa.cuartos.brilla(0.0)
 	await esperar(0.5)
 	jugador.tiene_linterna = true
 	controles.hay_linterna = true
@@ -685,7 +714,7 @@ func _reloj_sustos(dt: float) -> void:
 
 ## Nadie se queda atorado: si tarda mucho con el acertijo, la casa lo llama.
 func _ayuda(dt: float) -> void:
-	if mecedora_fase != 2 or puede_cosas.has("arriba"):
+	if mecedora_fase != 2 or puede_cosas.has("oso_puesto"):
 		return
 	if jugador.en_mano == "oso" and not puede_cosas.has("trae_oso"):
 		puede_cosas["trae_oso"] = true
@@ -721,6 +750,7 @@ func _process(dt: float) -> void:
 		_cerca_cortina(dt)
 		_espera_reloj(dt)
 		_ayuda(dt)
+		_espera_arriba(dt)
 	if _metido and not controles.nota:
 		# empujar la palanca tambien sirve para salir
 		_t_empuja = _t_empuja + dt if controles.mover().length() > 0.6 else 0.0
@@ -755,14 +785,11 @@ func _cuidar_velocidad(dt: float) -> void:
 
 func _revisar() -> void:
 	var p := jugador.position
-	if _era_251 and etapa not in ["hefe", "titulo", "intro", "inicio", "corre", "silencio", "puerta_251", "pared"] and not jugador.ve(Vector3(-0.98, 1.1, -2.0), 0.35):
+	if _era_251 and etapa not in ["hefe", "titulo", "intro", "inicio", "corre"] and not jugador.ve(Vector3(-0.98, 1.1, -2.0), 0.35):
 		# deja de verla y ya no es el 251
 		_era_251 = false
 		casa.numero_puerta(casa.puerta_251, "246")
-	if etapa == "puerta_251" and p.z < -2.9:
-		etapa = "buscar_linterna"
-		_prende_piso()
-	if etapa in ["hefe", "titulo", "intro", "corre", "silencio"]:
+	if etapa in ["hefe", "titulo", "intro", "corre"]:
 		return
 	# las puertas solo estorban cuando ya no le pegan a Luka
 	for k: String in casa.puertas:
@@ -799,9 +826,7 @@ func tocables() -> Array:
 	var l := []
 	if not jugador.activo or jugador.escondido or jugador.quieto:
 		return l
-	if etapa == "puerta_251":
-		return [["251", casa.manija("246"), 0.10, 1.7]]
-	if etapa in ["corre", "silencio", "pared", "linterna"]:
+	if etapa in ["corre", "linterna"]:
 		return l
 	if etapa == "libre":
 		l.append(["esconde cama", Vector3(4.30, 0.24, -2.86), 0.42, 2.2])
@@ -816,29 +841,37 @@ func tocables() -> Array:
 	for k: String in casa.puertas:
 		l.append(["puerta " + k, casa.manija(k), 0.09, 1.7])
 	l.append(["entrada", Vector3(0.39, 1.03, 0.94), 0.09, 1.7])
-	if etapa == "buscar_linterna":
-		l.append(["linterna", casa.linterna_piso.global_position, 0.12, 1.75])
-		return l
 	var c := casa.cuartos
+	if c.oficina.visible:
+		for i in 6:
+			l.append(["cajon %d" % i, c.cajones[i].to_global(Vector3(0.03, 0, 0)), 0.11, 1.75])
+		for i in 4:
+			l.append(["archivo %d" % i, c.archivos[i].to_global(Vector3(0, 0.02, 0.03)), 0.15, 1.8])
+	# a oscuras nada mas abre puertas y cajones
+	if etapa == "buscar_linterna":
+		if c.oficina.visible and c.archivo_abierto[1]:
+			l.append(["linterna", c.linterna.global_position, 0.14, 1.9])
+		return l
 	if casa.antena.visible:
 		l.append(["antena", casa.antena.to_global(Vector3(0, 0, -0.15)), 0.20, 1.9])
 	if not radio_listo and not evento:
 		l.append(["radio", casa.radio.global_position + Vector3(0, 0.16, 0), 0.22, 1.9])
 	for h: Node3D in [casa.hoja_izq, casa.hoja_der]:
 		l.append(["esconde ropero", h.to_global(Vector3(0, 1.05, 0.33 if h == casa.hoja_izq else -0.33)), 0.34, 1.9])
-	if c.oficina.visible:
-		for i in 6:
-			l.append(["cajon %d" % i, c.cajones[i].to_global(Vector3(0.03, 0, 0)), 0.11, 1.75])
-		if c.llave.visible:
-			l.append(["llave", c.llave.global_position, 0.09, 1.8])
+	if c.bano.visible and not puede_cosas.has("tapa"):
+		l.append(["tapa", Cuartos.TAPA + Vector3(0, 0.03, 0.05), 0.20, 1.8])
+	elif c.bano.visible and c.llave.visible and _t_libre > _tapa_en:
+		l.append(["llave", c.llave.global_position, 0.11, 1.8])
 	if c.chorro.visible:
 		l.append(["agua", Vector3(4.96, 0.98, -7.78), 0.20, 2.0])
 	if c.nota.visible:
 		l.append(["nota", c.nota.get_child(0).global_position, 0.17, 1.8])
-	if mecedora_fase == 2 and casa.oso.visible and jugador.en_mano != "oso" and not puede_cosas.has("arriba"):
+	if mecedora_fase == 2 and casa.oso.visible and jugador.en_mano != "oso" and not evento and not puede_cosas.has("oso_puesto"):
 		l.append(["oso", casa.oso.global_position + Vector3(0, 0.14, 0), 0.16, 2.0])
-	if jugador.en_mano == "oso":
-		l.append(["escalera", Vector3(0, 0.80, -13.40), 0.55, 2.4])
+	if jugador.en_mano == "oso" and not evento:
+		for i in 12:
+			for x: float in [-0.66, -0.22, 0.22, 0.66]:
+				l.append(["escalon %d" % i, Vector3(x, i * 0.24 + 0.17, -12.80 - i * 0.3), 0.17, 2.5])
 	return l
 
 
@@ -857,14 +890,16 @@ func _toco(donde: Vector2) -> void:
 			continue
 		var r := cam.unproject_position(p).distance_to(cam.unproject_position(p + cam.global_basis.x * t[2]))
 		var f: float = donde.distance_to(cam.unproject_position(p)) / clampf(r, 44.0, 190.0)
-		if t[0] in ["llave", "antena", "nota"]:
+		if t[0] in ["llave", "antena", "nota", "linterna"]:
 			f *= 0.65  # lo de adentro gana sobre el cajon
+		elif t[0] == "escalon 3":
+			f *= 0.72  # la V: por si el dedo cae en la orilla
 		if f >= mejor:
 			continue
 		# que no haya una pared en medio
 		var rayo := PhysicsRayQueryParameters3D.create(cam.global_position, p, 0xFFFFFFFF, [jugador.get_rid()])
 		var pega := get_world_3d().direct_space_state.intersect_ray(rayo)
-		if t[0] != "escalera" and not pega.is_empty() and pega.position.distance_to(p) > 0.45:
+		if not t[0].begins_with("escalon ") and not pega.is_empty() and pega.position.distance_to(p) > 0.45:
 			continue
 		mejor = f
 		que = t[0]
@@ -874,14 +909,16 @@ func _toco(donde: Vector2) -> void:
 
 
 func usar(que: String, punto: Vector3) -> void:
-	if que == "251":
-		_abrir_251()
-	elif que.begins_with("puerta "):
+	if que.begins_with("puerta "):
 		_puerta(que.trim_prefix("puerta "))
 	elif que.begins_with("esconde "):
 		_esconderse(que.trim_prefix("esconde "))
 	elif que.begins_with("cajon "):
 		_cajon(int(que.trim_prefix("cajon ")))
+	elif que.begins_with("archivo "):
+		_archivo(int(que.trim_prefix("archivo ")))
+	elif que.begins_with("escalon "):
+		_sienta_oso(int(que.trim_prefix("escalon ")))
 	else:
 		match que:
 			"entrada":
@@ -890,6 +927,8 @@ func usar(que: String, punto: Vector3) -> void:
 				_agarrar_linterna()
 			"antena", "oso":
 				_agarrar(que)
+			"tapa":
+				_quita_tapa()
 			"llave":
 				_guarda_llave()
 			"radio":
@@ -903,8 +942,6 @@ func usar(que: String, punto: Vector3) -> void:
 				_abre_cortina()
 			"nota":
 				_leer_nota()
-			"escalera":
-				_poner_oso()
 
 
 var _jalones_246 := 0
@@ -972,12 +1009,24 @@ func _cajon(i: int) -> void:
 	var c := casa.cuartos
 	tocar("cajon", -6, c.cajones[i].global_position)
 	c.mover_cajon(i)
-	if i == 5 and not puede_cosas.has("llave"):
-		# en el ultimo de hasta abajo
-		puede_cosas["llave"] = true
-		c.llave.reparent(c.cajones[5])
-		c.llave.position = Vector3(-0.15, -0.070, 0.04)
-		c.llave.visible = true
+
+
+func _archivo(i: int) -> void:
+	var c := casa.cuartos
+	tocar("cajon", -4, c.archivos[i].global_position, 3.0, 0.86)
+	c.mover_archivo(i)
+
+
+var _tapa_en := 0.0
+
+
+## El deposito de la taza: adentro, en el agua, esta la llave.
+func _quita_tapa() -> void:
+	puede_cosas["tapa"] = true
+	_tapa_en = _t_libre + 1.0
+	_ruido_en = _t_libre
+	tocar("tapa", 0, Cuartos.TAPA)
+	casa.cuartos.quita_tapa()
 
 
 ## La llave no se carga: va a la bolsa del pantalon.
@@ -1043,13 +1092,14 @@ func _tocar_radio() -> void:
 	if _tocando:
 		return
 	_tocando = true
+	var estaba := estatica.volume_db
 	estatica.volume_db = -26.0
 	casa.radio_prendido(0.8)
 	tocar("radio_luka", 0, casa.radio.global_position + Vector3(0, 0.2, 0), 3.0)
 	for x: float in [0.172, 0.150, 0.168, 0.158, 0.165]:  # casi la agarra
 		_aguja(x, 0.16)
 		await esperar(0.30)
-	estatica.volume_db = -4.0
+	estatica.volume_db = estaba
 	casa.radio_prendido(0.30)
 	_aguja(0.074, 0.45)  # y se le va
 	await esperar(0.8)
@@ -1104,6 +1154,128 @@ func _poner() -> void:
 	_puerta_sola()
 
 
+var _tele := 0  # 0 falta, 1 pura estatica, 2 ya la vio
+var _s_tele: AudioStreamPlayer3D
+
+
+## La esta viendo, de cerca. Ya empezada, basta con que no se vaya ni se voltee.
+func _ve_tele(ya := false) -> bool:
+	var donde := casa.tele_imagen.global_position
+	return jugador.activo and not jugador.escondido and not controles.nota and jugador.position.distance_to(donde) < (3.0 if ya else 2.3) and jugador.ve(donde, 0.74 if ya else 0.80)
+
+
+## La tele se prende sola, pura estatica, y no pasa de ahi hasta que la vea de cerca.
+## Si se voltea a la mitad, no cuenta: vuelve la estatica.
+func _prende_tele() -> void:
+	_tele = 1
+	var m: ShaderMaterial = casa.tele_imagen.material_override
+	var donde := casa.tele_imagen.global_position
+	_s_tele = _sonido3("estatica", donde, 2, 3.5)
+	_s_tele.stream.loop = true
+	_s_tele.play()
+	_miedo_meta = 0.5
+	while true:
+		tocar("clic", 0, donde)
+		m.set_shader_parameter("nieve", 1.0)
+		m.set_shader_parameter("cuadro", 0.0)
+		casa.tele_imagen.visible = true
+		_estatica_tele()
+		evento = false  # mientras no la vea, la casa sigue
+		_espera_sustos(25.0)
+		var visto := 0.0
+		while visto < 0.6:
+			await cuadro()
+			casa.foco_tele.light_energy = randf_range(0.65, 1.05)
+			visto = visto + get_process_delta_time() if _ve_tele() and not evento and not huyendo else 0.0
+		evento = true
+		if await _cinta(m):
+			break
+	await _corre(m, donde)
+
+
+## La vista se le va acercando a la tele, para que todo se alcance a ver.
+func _acerca(fov: float, s: float) -> void:
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", fov, s)
+
+
+func _estatica_tele() -> void:
+	# si ya sento al oso, lo llama mas fuerte
+	_s_tele.volume_db = 7.0 if puede_cosas.has("oso_puesto") else 2.0
+	_s_tele.max_distance = 0.0
+
+
+## Ella sube la misma escalera que se va a abrir. Ya casi llega y se apaga. Dice si la vio toda.
+func _cinta(m: ShaderMaterial) -> bool:
+	create_tween().tween_method(func(f: float) -> void: m.set_shader_parameter("nieve", f), 1.0, 0.07, 0.7)
+	create_tween().tween_property(_s_tele, "volume_db", -9.0, 0.7)
+	_acerca(46.0, 2.0)
+	var t := 0.0
+	var no := 0.0
+	while t < 6.7:
+		await cuadro()
+		var dt := get_process_delta_time()
+		t += dt
+		casa.foco_tele.light_energy = randf_range(0.65, 1.05)
+		m.set_shader_parameter("cuadro", float(mini(int(t / 0.21), 31)))
+		if t > 6.1:
+			m.set_shader_parameter("nieve", lerpf(0.07, 0.6, (t - 6.1) / 0.6))
+		no = 0.0 if _ve_tele(true) else no + dt
+		if no > 1.0:
+			_acerca(68.0, 0.4)
+			return false
+	_s_tele.volume_db = -80.0
+	tocar("clic", 2, casa.tele_imagen.global_position)
+	casa.tele_imagen.visible = false
+	casa.foco_tele.light_energy = 0.0
+	await esperar(2.0)
+	# lo que sigue dura un segundo: que lo este viendo
+	no = 0.0
+	while not _ve_tele(true):
+		await cuadro()
+		no += get_process_delta_time()
+		if no > 5.0:
+			_acerca(68.0, 0.4)
+			return false
+	return true
+
+
+## Pura estatica y una mano agarrada de la orilla: CORRE. Falta grabar la voz. Y vienen los pasos.
+func _corre(m: ShaderMaterial, donde: Vector3) -> void:
+	_tele = 2
+	puede_cosas["tele"] = true
+	m.set_shader_parameter("nieve", 1.0)
+	casa.tele_imagen.visible = true
+	_s_tele.volume_db = 5.0
+	jugador.susto = 1.0
+	_miedo_meta = 1.0
+	var mano := casa.mano_tele
+	var ahi := mano.position
+	mano.visible = true
+	var t := 0.0
+	while t < 1.0:
+		# sale de golpe, aprieta temblando, y al final algo la jala para adentro
+		var sale := 1.0 - smoothstep(0.0, 0.07, t) + smoothstep(0.90, 1.0, t)
+		mano.position = ahi + Vector3(randf_range(-1, 1) * 0.0016, randf_range(-1, 1) * 0.0012 + 0.018 * sale, -0.11 * sale)
+		mano.rotation.z = -0.05 + randf_range(-1, 1) * 0.012
+		casa.foco_tele.light_energy = randf_range(1.1, 1.9)
+		await cuadro()
+		t += get_process_delta_time()
+	mano.visible = false
+	mano.position = ahi
+	_s_tele.queue_free()
+	tocar("clic", 2, donde)
+	casa.tele_imagen.visible = false
+	casa.foco_tele.light_energy = 0.0
+	create_tween().tween_property(jugador, "susto", 0.0, 0.5)
+	_acerca(68.0, 0.35)
+	# la luz del pasillo se muere, y alguien viene
+	_lamp = 0.0
+	for f: float in [0.1, 0.9, 0.0, 0.6, 0.15, 1.0]:
+		jugador.parpadeo = f
+		await esperar(0.10)
+	_peligro(Vector3(0, 0.3, -14.5), 30)
+
+
 ## Hace un ruido para que voltee y espera a que vea hacia alla. Si no voltea, lo repite.
 func _que_voltee(punto: Vector3, sonido: String, veces: int) -> void:
 	for i in veces:
@@ -1147,20 +1319,8 @@ func _puerta_sola() -> void:
 	while espera > 0.0 and jugador.position.x < -1.3:
 		await cuadro()
 		espera -= get_process_delta_time()
-	await esperar(1.6)
-	_grito()
-
-
-func _grito() -> void:
-	_miedo_meta = 1.0
-	_lamp = 0.0
-	tocar("grito", 3, Vector3(0, 2.0, -14.0), 7.0)
-	_miedo_meta = 1.0
-	for f: float in [0.1, 0.9, 0.0, 0.6, 0.15, 1.0]:
-		jugador.parpadeo = f
-		await esperar(0.10)
-	await esperar(2.2)
-	_peligro(Vector3(0, 0.3, -14.5), 30)
+	await esperar(0.8)
+	_prende_tele()
 
 
 # ---------------------------------------------------------------- lo que cruza el pasillo
@@ -1897,46 +2057,50 @@ func _espejo() -> void:
 
 # ---------------------------------------------------------------- cuarto vacio (246)
 
-## 1: solo la marca en el polvo. 2: el reloj, a las 12. 3: la 1. 4: las 2. 5: las 2:51.
+## La primera vez solo esta la marca en el polvo. Al salir, el reloj regresa y empieza la cuenta.
 func _entra_vacio() -> void:
-	if mecedora_fase > 0 or evento or entradas != _horas or entradas >= 4:
-		return
-	entradas += 1
+	if mecedora_fase == 0 and entradas == 0 and jugador.tiene_linterna:
+		entradas = 1
 
 
-var _horas := 0  # cuantas veces ha cambiado el cuarto
+var _horas := 0  # 0: no ha salido el reloj. 1: ya esta. 4: ya dio las tres campanadas
+## cuantos segundos espera, y que hora marca
+const CAMPANADAS := [[25.0, 60.0], [15.0, 120.0], [5.0, 171.0]]
 
 
-## Sale por completo y, en cuanto deja de verlo, el cuarto cambia.
+## Sale por completo y, en cuanto deja de verlo, aparece el reloj.
 func _sale_vacio() -> void:
-	if mecedora_fase > 0 or entradas == _horas:
+	if mecedora_fase > 0 or entradas != 1 or _horas > 0:
 		return
 	while jugador.ve(Cuartos.RELOJ + Vector3(0, 1.4, 0), 0.45) and casa.puertas["246"].abierta:
 		await cuadro()
 		if _dentro == "246":
 			return  # no alcanzo a perderlo de vista
-	if entradas == _horas:
+	if _horas > 0:
 		return
-	_horas = entradas
-	casa.cuartos.hora([0.0, 60.0, 120.0, 171.0][_horas - 1])
-	if _horas < 4:
-		# una sola campanada. La ultima vez no suena nada.
-		await esperar(2.6)
-		while evento:
+	_horas = 1
+	casa.cuartos.hora(0.0)
+	for q: Array in CAMPANADAS:
+		var falta: float = q[0]
+		while falta > 0.0:
 			await cuadro()
-		if mecedora_fase == 0:
-			_ruido_en = _t_libre
-			_espera_sustos(25.0)
-			tocar("campana", 3, Cuartos.RELOJ + Vector3(0, 1.8, 0), 9.0)
+			if not evento and not huyendo:  # si esta pasando otra cosa, la cuenta espera
+				falta -= get_process_delta_time()
+		_ruido_en = _t_libre
+		_espera_sustos(30.0)
+		casa.cuartos.reloj.poner(q[1])
+		tocar("campana", 4, Cuartos.RELOJ + Vector3(0, 1.8, 0), 9.0)
+	entradas = 4
+	_horas = 4
 
 
 const CARATULA := Cuartos.RELOJ + Vector3(0.13, 1.88, 0)
 var _t_reloj := 0.0
 
 
-## La quinta vez, no empieza hasta que este adentro viendo el reloj.
+## Ya dio las tres. Lo demas no empieza hasta que este adentro viendo el reloj.
 func _espera_reloj(dt: float) -> void:
-	if mecedora_fase > 0 or entradas != 4 or _horas != 4:
+	if mecedora_fase > 0 or _horas != 4:
 		return
 	var bien := _dentro == "246" and not evento and not huyendo and jugador.activo and not controles.nota and jugador.ve(CARATULA, 0.80)
 	_t_reloj = _t_reloj + dt if bien else 0.0
@@ -1945,57 +2109,97 @@ func _espera_reloj(dt: float) -> void:
 		_reloj_loco()
 
 
-## Las manecillas corren solas, cada vez mas rapido, hasta las 3.
-## Si se sale antes de verlo, no cuenta: vuelve a empezar la proxima vez que entre.
+## Las manecillas se vuelven locas y, en ese momento, todo se pone negro.
 func _reloj_loco() -> void:
 	evento = true
 	mecedora_fase = 1
+	_horas = 5
 	var c := casa.cuartos
 	var arriba := Cuartos.RELOJ + Vector3(0, 1.8, 0)
 	c.callar_reloj()
-	await esperar(1.0)
-	var s := _sonido3("tictac_rapido", arriba, 2, 4.0)
+	await esperar(0.9)
+	var s := _sonido3("tictac_rapido", arriba, 4, 4.0)
+	s.pitch_scale = 1.3
 	s.play()
-	_miedo_meta = 0.5
+	_miedo_meta = 0.6
 	var m := 171.0
 	var t := 0.0
-	var visto := 0.0
-	var fuera := 0.0
-	while t < 4.5 or (visto < 2.5 and t < 14.0):
+	while t < 1.7:
 		await cuadro()
 		var dt := get_process_delta_time()
-		if _dentro == "246":
-			fuera = 0.0
-			t += dt
-			if jugador.ve(CARATULA, 0.76):
-				visto += dt
-		else:
-			fuera += dt
-			if fuera > 1.2 and visto < 2.5 and not (casa.puertas["246"].abierta and jugador.ve(CARATULA, 0.5)):
-				s.queue_free()
-				c.reloj.anda = true
-				c.hora(171.0)
-				_miedo_meta = 0.2
-				mecedora_fase = 0
-				evento = false
-				return
-		if not s.playing:
-			s.play()
-		m += 324.0 * minf(t / 4.5, 1.0) * dt
+		t += dt
+		m += 1500.0 * pow(t / 1.7, 2.0) * dt
 		c.reloj.poner(m)
 	s.queue_free()
-	c.reloj.poner(180.0)
-	entradas = 5
-	_horas = 5
-	await esperar(1.1)
-	for i in 3:
-		tocar("campana", 5, arriba, 9.0)
-		await esperar(0.72)
-		for f: float in [[0.3, 0.9, 0.62], [0.1, 0.5, 0.28], [0.4, 0.0, 0.2, 0.0]][i]:
-			jugador.parpadeo = f
-			await esperar(0.09)
-		await esperar(1.7 if i < 2 else 0.5)
+	await _negro(c)
 	_mecedora()
+
+
+## Diez segundos sin ver nada. Las puertas de toda la casa se abren y se azotan.
+func _negro(c: Cuartos) -> void:
+	falla = true
+	jugador.parpadeo = 0.0
+	tocar("clic", -4)
+	velo.set_shader_parameter("negro", 1.0)
+	jugador.quieto = true  # puede voltear, pero no irse
+	# la silla ya esta ahi, aunque no la vea
+	var p := _a_espaldas()
+	if p == Vector3.INF:
+		p = Cuartos.SILLA
+	var hacia := jugador.position - p
+	c.poner_silla(p, atan2(-hacia.x, -hacia.z))
+	c.mecer(0.0)
+	c.reloj.poner(180.0)
+	jugador.miedo = 1.0
+	_miedo_meta = 1.0
+	_tension = 1.45
+	_t_latido = 0.0
+	await esperar(0.55)
+	_azotando = true
+	var i := 0
+	for k: String in casa.puertas:
+		_azota_sola(k, 0.17 * i)
+		i += 1
+	await esperar(9.4)
+	_azotando = false
+	await esperar(0.9)
+	# y de golpe, nada
+	_tension = 0.0
+	_miedo_meta = 0.8
+	await esperar(1.3)
+	velo.set_shader_parameter("negro", 0.0)
+	jugador.quieto = false
+
+
+var _azotando := false
+const PORTAZOS := ["azota_251", "cierra1", "azota_bano", "cierra2", "azota_final"]
+
+
+func _azota_sola(k: String, espera: float) -> void:
+	await esperar(espera)
+	var n: Node3D = casa.puertas[k].nodo
+	var choca: CollisionShape3D = n.get_meta("choque")
+	choca.set_deferred("disabled", true)
+	casa.puertas[k].mueve = true
+	var cerrada := deg_to_rad(Casa.PUERTAS[k][1])
+	var abierta := lerpf(cerrada, deg_to_rad(Casa.PUERTAS[k][2]), 0.62)
+	var m := casa.manija(k)
+	while _azotando:
+		var s := randf_range(0.20, 0.34)
+		create_tween().tween_property(n, "rotation:y", abierta, s)
+		if randf() < 0.45:
+			tocar(SUENA[k][2], -7, m, 3.0, randf_range(1.5, 1.9))
+		await esperar(s + randf_range(0.05, 0.40))
+		create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).tween_property(n, "rotation:y", cerrada, 0.13)
+		await esperar(0.11)
+		tocar(PORTAZOS.pick_random(), randf_range(-5.0, 0.0), m, 4.5, randf_range(0.84, 1.18))
+		await esperar(randf_range(0.20, 0.75))
+	# la del 246 queda abierta, para que pueda salir
+	n.rotation.y = abierta if k == "246" else cerrada
+	if k == "246":
+		n.rotation.y = deg_to_rad(Casa.PUERTAS[k][2])
+	casa.puertas[k].abierta = k == "246"
+	casa.puertas[k].mueve = false
 
 
 ## Se mece sola, siempre atras de el. Y entonces hay que esconderse.
@@ -2096,7 +2300,7 @@ func _a_espaldas() -> Vector3:
 	return mejor
 
 
-const ACERTIJO := ["|Somos doce hermanos", "|y nunca llegamos arriba.", "|Nos falta uno.", "V|Vive en una cama.", "I|Siéntalo con nosotros.", "II|Lo miras a los ojos,", "|pero no te ve."]
+const ACERTIJO := ["|Somos doce hermanos", "|y nunca llegamos arriba.", "|Nos falta uno.", "I|Vive en una cama.", "V|Siéntalo con nosotros.", "II|Lo miras a los ojos,", "|pero no te ve."]
 
 
 func _leer_nota() -> void:
@@ -2123,15 +2327,80 @@ func _cerrar_nota() -> void:
 
 # ---------------------------------------------------------------- la escalera
 
-func _poner_oso() -> void:
+const LA_V := 3  # el escalon donde va, contando desde cero
+
+
+## Solo se queda en el de la V. En cualquier otro se cae y rueda hasta abajo.
+func _sienta_oso(i: int) -> void:
+	evento = true
+	var o := casa.oso
+	jugador.lleva("")
+	o.reparent(casa)
+	o.position = Vector3(0.05, (i + 1) * 0.24, -12.92 - i * 0.3)
+	o.rotation = Vector3.ZERO
+	o.visible = true
+	tocar("papel_suena", -10)
+	if i != LA_V:
+		await esperar(0.9)
+		await _rueda_oso(i)
+		evento = false
+		_ruido_en = _t_libre
+		return
+	puede_cosas["oso_puesto"] = true
+	if puede_cosas.has("tele"):
+		_abre_arriba()
+		return
+	# falta lo del radio y la tele: lo llama mas fuerte, hasta el pasillo
+	await esperar(1.6)
+	tocar("tabla", 5, Vector3(0, 2.6, -15.4), 6.0)
+	await esperar(1.2)
+	if _tele == 1:
+		_estatica_tele()
+	elif not radio_listo:
+		estatica.max_distance = 0.0
+		estatica.unit_size = 4.0
+		estatica.volume_db = 6.0
+	evento = false
+
+
+func _rueda_oso(i: int) -> void:
+	var o := casa.oso
+	var t := create_tween()
+	t.tween_property(o, "rotation:x", 0.55, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for j in range(i, -1, -1):
+		var giro := 0.55 + (i - j + 1) * 1.45
+		t.tween_property(o, "position:z", -12.92 - (j - 1) * 0.3 + (0.12 if j == 0 else 0.0), 0.21)
+		t.parallel().tween_property(o, "position:y", j * 0.24 + 0.10, 0.21).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.parallel().tween_property(o, "rotation:x", giro, 0.21)
+		t.tween_callback(func() -> void: tocar("paso_luka%d" % (1 + j % 3), -4, o.global_position, 2.5, 0.72))
+	t.tween_property(o, "rotation", Vector3(-PI / 2, 0.7, 0), 0.16)
+	t.parallel().tween_property(o, "position", Vector3(0.14, 0.085, -12.42), 0.16)
+	await t.finished
+	tocar("papel_suena", -12, o.global_position)
+
+
+## Ya sento al oso y ya vio la tele, pero no estaba ahi: lo llama, y se abre cuando este viendo.
+func _espera_arriba(dt: float) -> void:
+	if not puede_cosas.has("oso_puesto") or not puede_cosas.has("tele") or puede_cosas.has("arriba"):
+		return
+	if evento or huyendo or jugador.escondido or not jugador.activo or controles.nota or _t_libre - _susto_fue < 5.0:
+		return
+	_espera_sustos(15.0)
+	if jugador.position.z < -9.8 and absf(jugador.position.x) < 1.0 and jugador.ve(Vector3(0, 1.3, -14.0), 0.85):
+		_abre_arriba()
+		return
+	_t_llama -= dt
+	if _t_llama <= 0.0:
+		_t_llama = 11.0
+		tocar("tabla", 7, Vector3(0, 1.4, -14.0), 7.0)
+
+
+var _t_llama := 0.0
+
+
+func _abre_arriba() -> void:
 	evento = true
 	puede_cosas["arriba"] = true
-	jugador.lleva("")
-	casa.oso.reparent(casa)
-	casa.oso.position = Vector3(0, 0.72, -13.44)
-	casa.oso.rotation = Vector3(0, 0, 0)
-	casa.oso.visible = true
-	tocar("papel_suena", -10)
 	await esperar(2.8)
 	_miedo_meta = 0.7
 	# alguien baja de donde no hay nada

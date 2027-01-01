@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bf86t4jbvmbdj"
+path="res://.godot/imported/tapa_tanque.obj-890d1c8093ea1e99805af24a77ac5866.mesh"
+
+[deps]
+
+files=["res://.godot/imported/tapa_tanque.obj-890d1c8093ea1e99805af24a77ac5866.mesh"]
+
+source_file="res://arte/modelos/tapa_tanque.obj"
+dest_files=["res://.godot/imported/tapa_tanque.obj-890d1c8093ea1e99805af24a77ac5866.mesh", "res://.godot/imported/tapa_tanque.obj-890d1c8093ea1e99805af24a77ac5866.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
