@@ -20,7 +20,7 @@ var _paso := 0.0
 var _t := 0.0
 var _giro := Vector2.ZERO
 var _vaiven := Vector2.ZERO
-var en_mano := ""  # una sola cosa a la vez: antena, llave u oso
+var en_mano := ""  # una sola cosa a la vez: antena u oso
 var quieto := false     # puede voltear, pero no moverse
 var susto := 0.0        # cuanto le tiembla la vista
 var _pasos: Array[AudioStreamPlayer] = []
@@ -61,8 +61,8 @@ func _ready() -> void:
 	luz.spot_angle_attenuation = 0.42
 	luz.spot_attenuation = 0.9
 	luz.shadow_enabled = true
-	luz.shadow_bias = 0.08
-	luz.shadow_normal_bias = 2.6
+	luz.shadow_bias = 0.30
+	luz.shadow_normal_bias = 1.0
 	luz.light_specular = 0.35
 	luz.light_cull_mask = 1
 	camara.add_child(luz)

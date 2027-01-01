@@ -6,3 +6,4 @@ __pycache__/
 arte/originales/*
 !arte/originales/.gdignore
 !arte/originales/manos_base/
+!arte/originales/fuentes/

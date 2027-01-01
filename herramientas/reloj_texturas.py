@@ -29,16 +29,15 @@ al-=.22*np.exp(-((Z+2.0+(-1.35-X)*.62)/.25)**2)*(X>-4.9)*np.interp(X,[-4.9,-3.2,
 ap=np.ones((H_,W_)); rx0,rx1,rz0,rz1=mx(-5.80),mx(-5.43),mz(-4.65),mz(-4.05); L=Image.new('L',(W_,H_),0); ImageDraw.Draw(L).rectangle((rx0,rz0,rx1,rz1),fill=255); q=np.asarray(L.filter(ImageFilter.GaussianBlur(1.6)))/255.; ap*=1-q*.985
 or_=np.asarray(L.filter(ImageFilter.GaussianBlur(9)))/255.*(1-q); al=al+.75*or_                # el polvo se junta en la orilla
 def pisa(px,pz,ang,izq,l=.255):
-    global ap
+    global ap,al
     e=int(l/5.0*H_*1.0); t=Image.fromarray((np.clip(s0,0,1)*255).astype('uint8')).resize((int(e*.40),e),3)
     if not izq: t=t.transpose(0)
-    t=t.rotate(ang,expand=True,resample=3); u=Image.new('L',(W_,H_),0); u.paste(t,(int(mx(px)-t.width/2),int(mz(pz)-t.height/2))); ap*=1-.90*np.asarray(u)/255.
+    t=t.rotate(ang,expand=True,resample=3); u=Image.new('L',(W_,H_),0); u.paste(t,(int(mx(px)-t.width/2),int(mz(pz)-t.height/2))); q=np.asarray(u.filter(ImageFilter.GaussianBlur(1.1)))/255.; ap*=1-np.clip(.86+.10*campo(7,1104)[:H_,:W_],.62,.95)*q; al=al+.10*np.asarray(u.filter(ImageFilter.GaussianBlur(7)))/255.*(1-q)
 A,B=np.array([-1.35,-1.95]),np.array([-5.16,-4.37]); u=(B-A)/np.linalg.norm(B-A); pr=np.array([-u[1],u[0]]); ang=np.degrees(np.arctan2(-u[0],-u[1]))
 for k in range(10): p=A+(B-A)*k/9; sd=1 if k%2 else -1; pisa(*(p+pr*sd*.085),ang,k%2==0)
 pisa(*(B+u*.02-pr*.085),ang,True)                                                                                  # los dos pies juntos: ahi se acaban
 c=np.ones((H_,W_,3))*[.40,.375,.335]*(1+.05*g(2)+.06*g(20))[...,None]; im(c,np.clip(al,0,1)*ap,'polvo')
-# lo que el reloj tapo en la pared: papel sin manchar y orilla de mugre
-w,h=256,1024; L=Image.new('L',(w,h),0); d=ImageDraw.Draw(L); q=lambda x0,y0,x1,y1:d.rectangle((w*x0,h*y0,w*x1,h*y1),fill=255)
-q(.08,.05,.92,.30); q(.17,.30,.83,.76); q(.08,.76,.92,1.); d.pieslice((w*.08,-h*.0+4,w*.92,h*.11),180,360,fill=255)
-m=np.asarray(L.filter(ImageFilter.GaussianBlur(2)))/255.; o=np.asarray(L.filter(ImageFilter.GaussianBlur(13)))/255.*(1-m); o=o/o.max()
-c=np.ones((h,w,3))*[.74,.64,.42]*m[...,None]+np.array([.05,.035,.02])*(1-m)[...,None]; im(c,np.clip(m*.50+o*.80,0,1)*(1+.05*campo(3)[:h,:w]),'marca_reloj')
+# nubes para el polvo de las paredes: rojo = manchas, verde = grano, azul = escurridos
+rn_=np.random.default_rng(8); N_=256
+def cp(sy,sx): q=gaussian_filter(rn_.normal(size=(N_,N_)),(sy,sx),mode='wrap'); return (q-q.mean())/q.std()
+Image.fromarray((np.clip(np.dstack([.5+.17*(.8*cp(18,18)+.5*cp(6,6)),.5+.17*(.8*cp(1.2,1.2)+.5*cp(3,3)),.5+.17*cp(46,1.8)]),0,1)*255).astype('uint8')).save(f'{D_}/nubes.png')

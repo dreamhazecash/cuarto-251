@@ -6,10 +6,20 @@ def tina(p):
 def lavabo(p):
     d=smin(rb(p,(0,.80,0),(.29,.085,.225),.05),cap(p,(0,.05,-.05),(0,.74,-.05),.095,.070),.06); d=smin(d,rb(p,(0,.03,-.05),(.14,.03,.12),.025),.05)
     d=smin(d,rb(p,(0,.90,-.18),(.29,.05,.04),.03),.02); return np.maximum(d,-eli(p,(0,.90,.045),(.205,.125,.140)))
+from scipy.interpolate import PchipInterpolator as Pch
+Y=[-.05,0,.05,.15,.25,.33,.395,.45]
+AX,AZ,ZC=[Pch(Y,q) for q in ([.125,.125,.110,.090,.125,.172,.188,.190],[.215,.215,.195,.160,.185,.232,.250,.252],[.0,.0,.0,.005,.05,.085,.095,.095])]
+def ovalo(p,ax,az,zc): return (np.hypot(p[...,0]/ax,(p[...,2]-zc)/az)-1)*np.minimum(ax,az)
 def inodoro(p):
-    d=rb(p,(0,.60,-.22),(.225,.18,.095),.035); d=np.minimum(d,rb(p,(0,.80,-.22),(.24,.022,.11),.018))
-    b=np.maximum(eli(p,(0,.37,.10),(.185,.22,.25)),p[...,1]-.39); b=smin(b,cap(p,(0,.05,.02),(0,.25,.03),.12,.10),.06); b=smin(b,rb(p,(0,.03,.02),(.13,.03,.22),.025),.05)
-    t=np.maximum(np.abs(p[...,1]-.415)-.013,np.hypot(p[...,0]/.190,(p[...,2]-.10)/.250)*.19-.19); return np.minimum(d,np.minimum(b,t))
+    y=np.clip(p[...,1],-.05,.45); d=np.maximum(ovalo(p,AX(y),AZ(y),ZC(y)),p[...,1]-.395)
+    d=smin(d,rb(p,(0,.345,-.15),(.115,.045,.12),.03),.04)                      # la repisa del tanque
+    d=np.maximum(d,-eli(p,(0,.42,.105),(.140,.225,.195)))
+    t=rb(p,(0,.585,-.235),(.215,.180,.085),.035); return np.minimum(d,np.minimum(t,rb(p,(0,.785,-.232),(.235,.022,.102),.018)))
+def asiento(p):
+    aro=np.maximum(np.maximum(ovalo(p,.196,.262,.095),-ovalo(p,.118,.172,.105)),np.abs(p[...,1]-.409)-.011)
+    q=p-np.array([0,.425,-.125]); c,s_=np.cos(.10),np.sin(.10); u=q[...,1]*c-q[...,2]*s_; w=q[...,1]*s_+q[...,2]*c   # la tapa, levantada
+    tapa=np.maximum((np.hypot(p[...,0]/.194,(u-.235)/.235)-1)*.194,np.abs(w)-.010); return np.minimum(aro,tapa)-.004
 esculpe('tina',tina,(-.42,-.03,-.85),(.42,.58,.85),.0085,1800)
 esculpe('lavabo',lavabo,(-.32,-.02,-.26),(.32,.98,.26),.0075,1800)
-esculpe('inodoro',inodoro,(-.27,-.02,-.36),(.27,.86,.38),.0075,1800)
+esculpe('inodoro',inodoro,(-.27,-.02,-.36),(.27,.86,.38),.0075,3600,cuida=True)
+esculpe('asiento',asiento,(-.22,.37,-.20),(.22,.95,.38),.0055,1500,cuida=True)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cs1ydmjw0kjf1"
-path="res://.godot/imported/marca_reloj.png-8a9125e5003e6ae9b3ec31f4488f29da.ctex"
+uid="uid://3kp3romaaocp"
+path="res://.godot/imported/nubes.png-fedde29a78645490f3889ffd9e6eae30.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://arte/texturas/marca_reloj.png"
-dest_files=["res://.godot/imported/marca_reloj.png-8a9125e5003e6ae9b3ec31f4488f29da.ctex"]
+source_file="res://arte/texturas/nubes.png"
+dest_files=["res://.godot/imported/nubes.png-fedde29a78645490f3889ffd9e6eae30.ctex"]
 
 [params]
 

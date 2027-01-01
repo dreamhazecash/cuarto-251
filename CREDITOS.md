@@ -3,5 +3,5 @@
 - Modelo base de la mano de la mamá: WebXR Input Profiles, generic-hand. Copyright (c) 2019 Amazon. Licencia MIT, en `arte/originales/manos_base/LICENCIA_MIT.md`.
 - Voces provisionales: generadas con SVOX Pico (Apache 2.0).
 - Voz y señal del radio, pasos en tierra, viento, quejidos, rechinidos, manijas, puertas, toquidos y la silla: grabación propia del autor.
-- Letras: Patrick Hand y Reenie Beanie (SIL Open Font License 1.1).
+- Letras: Patrick Hand, Reenie Beanie y Modak (SIL Open Font License 1.1). Modak es de Ek Type y es la del logo; su licencia está en `arte/originales/fuentes/OFL-Modak.txt`.
 - Motor: Godot Engine (MIT).

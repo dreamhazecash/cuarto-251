@@ -24,7 +24,9 @@ var _bajo := {}
 var _letra_nota: Font
 var linterna_on := true
 var hay_linterna := true
-var trae := ""        # lo que lleva Luka: antena, llave u oso
+var trae := ""        # lo que lleva Luka: antena u oso
+var _guardo := ""     # lo que se echo a la bolsa: su dibujito sale un momento
+var _t_guardo := 0.0
 var _dibujo: Texture2D
 var _ve_dibujo := 0.0
 var _dedo_mov := NADIE
@@ -166,11 +168,18 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
-	if trae != "" and _ve_dibujo <= 0.0:
-		_dibujo = load("res://arte/texturas/trae_%s.png" % trae)
-	var es := trae != "" and _dibujo and _dibujo.resource_path.contains(trae)
+	_t_guardo -= dt
+	var que := _guardo if _t_guardo > 0.0 else trae
+	if que != "" and _ve_dibujo <= 0.0:
+		_dibujo = load("res://arte/texturas/trae_%s.png" % que)
+	var es := que != "" and _dibujo and _dibujo.resource_path.contains(que)
 	_ve_dibujo = move_toward(_ve_dibujo, 1.0 if es else 0.0, dt * 1.6)
 	queue_redraw()
+
+
+func guarda(que: String) -> void:
+	_guardo = que
+	_t_guardo = 3.2
 
 
 ## Solo se ven la linterna y la pausa. Para agarrar o abrir algo, se toca la cosa.

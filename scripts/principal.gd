@@ -51,6 +51,7 @@ static var idioma := "es"        # por ahora solo cambia el letrero
 var _idiomas := {}
 var _atrapado := 0
 var _lugar := {}         # donde estaba cada cosa antes de que la agarrara
+var _en_bolsa := false   # la llave: se la guarda y le quedan libres las manos
 var _dijo_mama := false
 var _ente := 0           # 0 falta, 1 ya trono la tabla, 2 ya paso
 var _ente_turno := 0     # cuantos sustos tienen que pasar antes
@@ -405,7 +406,7 @@ func _intro() -> void:
 	mama = Mama.new()
 	add_child(mama)
 	mama.armar(casa)
-	mama.position = _junto(-0.16, 1.55)
+	mama.position = _junto(-0.66, 1.55)
 	mama.pisa.connect(_paso_mama)
 	# negro. Lo ultimo que le dijo, y luego nada
 	await esperar(0.6)
@@ -429,7 +430,7 @@ func _intro() -> void:
 		t0 += get_process_delta_time()
 		var z := jugador.position.z
 		# al llegar se hace a un lado: que se vea la puerta
-		mama.position = _junto(lerpf(-0.68, -0.16, smoothstep(0.9, 3.2, z)), 1.55)
+		mama.position = _junto(-0.66, 1.55)
 		if not hecho and t0 > 3.4:
 			hecho = true
 			afuera.relampago()  # muy lejos, sin ruido
@@ -728,6 +729,10 @@ func _process(dt: float) -> void:
 	var ti := Time.get_ticks_msec() * 0.001
 	var chis := 1.0 if sin(ti * 2.3) + sin(ti * 5.1) + sin(ti * 11.7) > -1.9 else 0.35
 	casa.lampara_fuerza(_lamp * chis)
+	var c := jugador.camara.global_transform
+	var hacia := Vector3(4.35, 0.1, -3.35) - c.origin
+	var rebota := smoothstep(5.0, 2.5, hacia.length()) * smoothstep(0.55, 0.85, hacia.normalized().dot(-c.basis.z))
+	casa.rebote.set_shader_parameter("fuerza", 0.0 if not jugador.luz.visible else 0.085 * rebota * jugador.luz.light_energy / 7.0)
 	_cuidar_velocidad(dt)
 	_revisar()
 
@@ -883,8 +888,10 @@ func usar(que: String, punto: Vector3) -> void:
 				_puerta_entrada(punto)
 			"linterna":
 				_agarrar_linterna()
-			"antena", "llave", "oso":
+			"antena", "oso":
 				_agarrar(que)
+			"llave":
+				_guarda_llave()
 			"radio":
 				if jugador.en_mano == "antena":
 					_poner()
@@ -925,7 +932,7 @@ func _puerta(k: String) -> void:
 	var m := casa.manija(k)
 	var u: Array = SUENA[k]
 	if k == "246" and not puede_cosas.has("246"):
-		if jugador.en_mano != "llave":
+		if not _en_bolsa:
 			_jalones_246 += 1
 			tocar("cerrada%d" % (1 + _jalones_246 % 4), 0, m)
 			_sacude(d.nodo, -PI / 2, 1)
@@ -935,7 +942,7 @@ func _puerta(k: String) -> void:
 				tocar("luka_mama", 0)
 			return
 		puede_cosas["246"] = true
-		jugador.lleva("")
+		_en_bolsa = false
 		tocar("metal", -6, m)
 		await esperar(0.6)
 	if k == "247" and not d.abierta and (_azote or _atorada):
@@ -973,9 +980,21 @@ func _cajon(i: int) -> void:
 		c.llave.visible = true
 
 
+## La llave no se carga: va a la bolsa del pantalon.
+func _guarda_llave() -> void:
+	casa.cuartos.llave.visible = false
+	_en_bolsa = true
+	tocar("metal", -9, null, 3.0, 1.25)
+	controles.guarda("llave")
+	await esperar(0.45)
+	tocar("papel_suena", -17, null, 3.0, 0.72)
+	await esperar(0.12)
+	tocar("metal", -19, null, 3.0, 1.45)
+
+
 ## Una sola cosa a la vez: si ya traia algo, lo deja en ese lugar.
 func _agarrar(que: String) -> void:
-	var nodos := {"antena": casa.antena, "llave": casa.cuartos.llave, "oso": casa.oso}
+	var nodos := {"antena": casa.antena, "oso": casa.oso}
 	var n: Node3D = nodos[que]
 	var p := n.global_position
 	if not _lugar.has(que):
@@ -1016,6 +1035,7 @@ func _boton_luz() -> void:
 
 
 var _tocando := false
+var _t_aguja: Tween
 
 
 ## Pista: mientras Luka toca el radio, la senal casi entra. Le falta algo.
@@ -1026,11 +1046,22 @@ func _tocar_radio() -> void:
 	estatica.volume_db = -26.0
 	casa.radio_prendido(0.8)
 	tocar("radio_luka", 0, casa.radio.global_position + Vector3(0, 0.2, 0), 3.0)
-	await esperar(1.5)
+	for x: float in [0.172, 0.150, 0.168, 0.158, 0.165]:  # casi la agarra
+		_aguja(x, 0.16)
+		await esperar(0.30)
 	estatica.volume_db = -4.0
 	casa.radio_prendido(0.30)
+	_aguja(0.074, 0.45)  # y se le va
 	await esperar(0.8)
 	_tocando = false
+
+
+## La aguja del radio va de 0.056 a 0.194: lo que mide su cuadro.
+func _aguja(x: float, s: float) -> void:
+	if _t_aguja:
+		_t_aguja.kill()
+	_t_aguja = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_t_aguja.tween_property(casa.radio.get_node("Aguja"), "position:x", clampf(x, 0.062, 0.188), s)
 
 
 func _poner() -> void:
@@ -1045,16 +1076,23 @@ func _poner() -> void:
 	var donde := casa.radio.global_position + Vector3(0, 0.2, 0)
 	_miedo_meta = 0.35
 	tocar("radio_busca", 2, donde, 4.0)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(casa.radio.get_node("Aguja"), "position:x", -0.10, 6.0)
+	var va := 0.10
 	for i in 41:
 		casa.radio_prendido(randf_range(0.12, 0.55))
+		# brinca de un lado a otro; al final ya nada mas anda cerca
+		if i % 3 == 0:
+			var lejos := lerpf(0.060, 0.016, i / 40.0)
+			va = lerpf(0.125, 0.165, i / 40.0) + lejos * (1.0 if i % 2 == 0 else -1.0) * randf_range(0.6, 1.0)
+			_aguja(va, 0.26)
+		else:
+			_aguja(va + randf_range(-0.007, 0.007), 0.12)
 		await esperar(0.30)
 	# y encima de los ultimos tronidos entra la voz
 	tocar("radio_mama", 2, casa.radio.global_position + Vector3(0, 0.2, 0), 4.0)
 	_miedo_meta = 0.45
 	var luz := create_tween()
 	luz.tween_method(casa.radio_prendido, 0.0, 1.0, 1.4)
-	create_tween().tween_property(casa.radio.get_node("Aguja"), "position:x", 0.165, 11.0)
+	_aguja(0.165, 0.5)
 	await esperar(8.4)
 	casa.pantalla_tele.emission_energy_multiplier = 0.35
 	await esperar(0.12)
@@ -1594,7 +1632,7 @@ func _despierta_ropero() -> void:
 	var e: Dictionary = ESCONDITES["ropero"]
 	var traia := j.en_mano
 	if traia != "":
-		var n: Node3D = {"antena": casa.antena, "llave": casa.cuartos.llave, "oso": casa.oso}[traia]
+		var n: Node3D = {"antena": casa.antena, "oso": casa.oso}[traia]
 		n.reparent(_lugar[traia][0], false)
 		n.transform = _lugar[traia][1]
 		n.visible = true

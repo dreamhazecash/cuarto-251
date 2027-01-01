@@ -8,7 +8,7 @@ def cap(p,a,b,r0,r1=None):
     r1=r0 if r1 is None else r1; a,b=np.array(a,float),np.array(b,float); ba=b-a
     h=np.clip(((p-a)@ba)/(ba@ba),0,1); return np.linalg.norm(p-a-h[...,None]*ba,axis=-1)-(r0+(r1-r0)*h)
 def eli(p,c,r): r=np.array(r); q=(p-np.array(c))/r; l=np.linalg.norm(q,axis=-1); return (l-1)*r.min()
-def esculpe(nom,f,lo,hi,paso,ligero,uv=1.):
+def esculpe(nom,f,lo,hi,paso,ligero,uv=1.,cuida=False):  # cuida: aligera despacio y en metros, para que no se aplaste
     lo,hi=np.array(lo,float),np.array(hi,float); n=((hi-lo)/paso).astype(int)+1
     g=np.stack(np.meshgrid(*[lo[i]+np.arange(n[i])*paso for i in range(3)],indexing='ij'),-1).astype('float32')
     d=np.concatenate([f(x) for x in np.array_split(g,8)],0)
@@ -27,7 +27,7 @@ def esculpe(nom,f,lo,hi,paso,ligero,uv=1.):
             for a in t+1: o.write('f %d/%d/%d %d/%d/%d %d/%d/%d\n'%(a[0],a[0],a[0],a[1],a[1],a[1],a[2],a[2],a[2]))
         print(nom,len(t))
     salva(f'{R}/originales/modelos/{nom}.obj',v,t)
-    v2,t2=fs.simplify(v.astype('float32'),t.astype('int32'),target_count=ligero); salva(f'{R}/modelos/{nom}.obj',v2,t2)
+    k,agg=(paso,3) if cuida else (1.,7); v2,t2=fs.simplify((v*k).astype('float32'),t.astype('int32'),target_count=ligero,agg=agg); v2=v2/k; salva(f'{R}/modelos/{nom}.obj',v2,t2)
 def oso(p):
     d=smin(eli(p,(0,.10,0),(.075,.095,.065)),eli(p,(0,.235,.005),(.068,.060,.060)),.02)
     d=smin(d,eli(p,(0,.220,.058),(.030,.024,.024)),.012)

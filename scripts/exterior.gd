@@ -1,6 +1,6 @@
 class_name Exterior
 extends Node3D
-## La llegada: viento, tierra seca y la mansion como pura silueta. Solo se usa en el intro.
+## La llegada: viento, neblina, arboles pelones y una casita como pura silueta. Solo se usa en el intro.
 
 var casa: Casa
 var ambiente: Environment
@@ -8,17 +8,22 @@ var hoja: Node3D
 var _negro: StandardMaterial3D
 var _rayo: DirectionalLight3D
 const NOCHE := Color(0.012, 0.016, 0.026)
-const CIELO := Color(0.075, 0.092, 0.130)
+const CIELO := Color(0.150, 0.172, 0.208)
+const DENSA := 0.098
+var _adentro: StandardMaterial3D
+var _bancos: ShaderMaterial
+var _bajita: ShaderMaterial
 
 
 func _ready() -> void:
 	_negro = StandardMaterial3D.new()
 	_negro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_negro.albedo_color = NOCHE
-	_negro.disable_fog = true
-	_mansion()
+	_casita()
 	_porche()
 	_camino()
+	_bosque()
+	_neblina()
 	_hojas()
 	_rayo = DirectionalLight3D.new()
 	_rayo.light_color = Color(0.65, 0.76, 1.0)
@@ -85,70 +90,58 @@ func _ventana(x: float, y: float, z: float, w: float, h: float, f: float) -> voi
 	_malla(b, Vector3(x, y + h * 0.1, z + 0.02), _negro)
 
 
-func _mansion() -> void:
-	# demasiados techos, demasiadas torres: una casa que nunca se termino
+## Por fuera es una casita: cabe un cuarto. Por dentro no se acaba.
+func _casita() -> void:
 	# el centro va hueco: ahi esta la entrada
-	_bloque(-2.95, -3.6, 3.1, 5.2)
-	_bloque(2.95, -3.6, 3.1, 5.2)
+	for l: float in [-1.0, 1.0]:
+		_bloque(l * 1.95, -3.30, 1.30, 3.0)
 	var alto := BoxMesh.new()
-	alto.size = Vector3(9.0, 1.8, 3.0)
-	_malla(alto, Vector3(0, 4.3, -3.6), _negro)
+	alto.size = Vector3(5.2, 0.5, 3.0)
+	_malla(alto, Vector3(0, 3.20, -3.30), _negro)
 	var techo := PrismMesh.new()
-	techo.size = Vector3(10.1, 2.6, 3.2)
-	_malla(techo, Vector3(0, 6.5, -3.6), _negro)
-	_bloque(-5.5, -4.6, 5, 6.6, 2.4)
-	_bloque(5.8, -4.4, 6, 5.8, 3.4)
-	_bloque(-11, -5.5, 7, 4.6, 2.6)
-	_bloque(12, -5.5, 8, 6.4, 2.2)
-	_bloque(3.0, -5.5, 3.2, 8.4, 2.0)
-	_bloque(-15.5, -6.5, 4, 6.4, 2.8)
-	_bloque(17.5, -6.5, 5, 4.4, 2.8)
-	_torre(-3.0, -5.2, 1.15, 9.2, 3.6)
-	_torre(8.6, -5.0, 1.3, 8.0, 3.2)
-	_torre(-8.8, -6.0, 0.9, 8.0, 3.0)
-	_torre(14.6, -7.0, 1.0, 9.0, 3.4)
-	for c: Array in [[-6.4, 9.6], [4.2, 9.0], [11.0, 9.6], [-12.6, 7.8]]:
-		_bloque(c[0], -5.0, 0.55, c[1])
-	_ventana(-5.6, 4.7, -3.05, 0.7, 1.2, 0.35)
-	_ventana(6.6, 3.7, -2.85, 0.7, 1.2, 0.22)
-	_ventana(3.0, 7.3, -3.95, 0.5, 0.9, 0.5)
-	_ventana(-11.8, 3.0, -3.95, 0.7, 1.1, 0.16)
-	_ventana(12.8, 4.7, -3.95, 0.7, 1.2, 0.26)
-	# una puerta en el segundo piso que no lleva a nada
-	_ventana(4.3, 4.3, -2.05, 0.75, 1.7, 0.10)
+	techo.size = Vector3(6.1, 1.95, 3.7)
+	_malla(techo, Vector3(0, 4.05, -3.45), _negro)
+	_bloque(1.55, -3.9, 0.52, 5.35)  # chimenea
+	_ventana(-1.62, 1.95, -1.70, 0.66, 0.86, 0.30)
 
 
 func _porche() -> void:
 	var antes := casa._acum
 	casa._acum = {}
 	for i in 3:
-		casa.caja("madera", Vector3(0, 0.075 + i * 0.15, 1.75 - i * 0.32), Vector3(2.6, 0.15, 0.34))
-	casa.caja("piso", Vector3(0, 0.40, -0.35), Vector3(6.4, 0.10, 2.9))
-	casa.caja("madera", Vector3(0, 3.35, -0.4), Vector3(6.6, 0.22, 3.0))
-	for x: float in [-3.0, -1.35, 1.35, 3.0]:
-		casa.caja("madera", Vector3(x, 1.85, 0.9), Vector3(0.16, 2.9, 0.16))
-		casa.caja("madera", Vector3(x, 3.1, 0.9), Vector3(0.36, 0.16, 0.24))
-	for x: float in [-2.2, 2.2]:
-		casa.caja("madera", Vector3(x, 1.25, 0.9), Vector3(1.6, 0.07, 0.08))
-		for k in 7:
-			casa.caja("madera", Vector3(x - 0.66 + k * 0.22, 0.85, 0.9), Vector3(0.045, 0.8, 0.045))
-	for s: float in [-1.0, 1.0]:
-		casa.caja("madera", Vector3(s * 1.95, 1.9, -1.8), Vector3(2.85, 3.0, 0.16))
-		casa.caja("madera", Vector3(s * 0.58, 1.55, -1.74), Vector3(0.14, 2.3, 0.2))
-	casa.caja("madera", Vector3(0, 3.0, -1.8), Vector3(1.1, 0.75, 0.16))
+		casa.caja("madera", Vector3(0, 0.075 + i * 0.15, 1.75 - i * 0.32), Vector3(1.7, 0.15, 0.34))
+	casa.caja("piso", Vector3(0, 0.40, -0.35), Vector3(3.3, 0.10, 2.9))
+	casa.caja("madera", Vector3(0, 2.98, -0.35), Vector3(3.5, 0.12, 2.9))
+	for x: float in [-1.5, 1.5]:
+		casa.caja("madera", Vector3(x, 1.70, 0.92), Vector3(0.13, 2.5, 0.13))
+		casa.caja("madera", Vector3(x, 2.86, 0.92), Vector3(0.28, 0.12, 0.20))
+		casa.caja("madera", Vector3(x, 1.20, -0.42), Vector3(0.07, 0.07, 2.6))
+		for k in 9:
+			casa.caja("madera", Vector3(x, 0.82, -1.55 + k * 0.28), Vector3(0.04, 0.75, 0.04))
+	# el frente, de tablas
+	for l: float in [-1.0, 1.0]:
+		casa.caja("madera", Vector3(l * 1.62, 1.72, -1.8), Vector3(1.94, 2.80, 0.12))
+		for k in 13:
+			casa.caja("madera", Vector3(l * 1.62, 0.44 + k * 0.215, -1.735), Vector3(1.96, 0.018, 0.03))
+		casa.caja("madera", Vector3(l * 0.58, 1.55, -1.74), Vector3(0.14, 2.3, 0.2))
+	for s: float in [-0.36, 0.36]:
+		casa.caja("madera", Vector3(-1.62 + s, 1.95, -1.70), Vector3(0.07, 0.98, 0.06))
+	for s: float in [-0.46, 0.46]:
+		casa.caja("madera", Vector3(-1.62, 1.95 + s, -1.70), Vector3(0.80, 0.07, 0.07))
+	casa.caja("madera", Vector3(0, 2.92, -1.8), Vector3(1.4, 0.42, 0.12))
 	casa.caja("madera", Vector3(0, 2.66, -1.74), Vector3(1.4, 0.14, 0.22))
 	casa._soltar(self)
 	hoja = Node3D.new()
 	add_child(hoja)
 	hoja.position = Vector3(-0.49, 0.45, -1.84)
-	casa._hoja("")
+	casa._hoja()
 	casa._soltar(hoja)
 	casa._acum = antes
 	# adentro no se ve nada: negro
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color.BLACK
-	m.disable_fog = true
+	_adentro = m
 	var fondo := QuadMesh.new()
 	fondo.size = Vector2(2.4, 3.0)
 	_malla(fondo, Vector3(0, 1.9, -4.6), m)
@@ -159,7 +152,7 @@ func _porche() -> void:
 	var piso := QuadMesh.new()
 	piso.size = Vector2(2.4, 2.75)
 	_malla(piso, Vector3(0, 0.452, -3.25), m, Vector3(-PI / 2, 0, 0))
-	_malla(piso, Vector3(0, 3.35, -3.25), m, Vector3(PI / 2, 0, 0))
+	_malla(piso, Vector3(0, 2.93, -3.25), m, Vector3(PI / 2, 0, 0))
 
 
 func _camino() -> void:
@@ -192,28 +185,86 @@ func _camino() -> void:
 				continue
 			_malla(barra, Vector3(s * 1.75, 0.62, 4.2 + i * 0.38), casa.mats["fierro"], Vector3(0, 0, sin(i * 5.1) * 0.05))
 			_malla(punta, Vector3(s * 1.75, 1.31, 4.2 + i * 0.38), casa.mats["fierro"])
+
+
+## Tres arboles distintos, repetidos. Se van perdiendo en la neblina.
+func _bosque() -> void:
 	seed(251)
-	_rama(Vector3(-4.6, 0, 6.5), Vector3(0.1, 1, 0).normalized(), 2.0, 0.15, 5)
-	_rama(Vector3(5.0, 0, 4.0), Vector3(-0.15, 1, 0.1).normalized(), 2.3, 0.17, 5)
-	_rama(Vector3(-7.5, 0, 1.5), Vector3(0.05, 1, 0).normalized(), 2.2, 0.16, 4)
+	var tipos: Array[ArrayMesh] = []
+	var lugares: Array = []
+	for k in 3:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var alto: float = [3.4, 4.2, 2.7][k]
+		_rama(st, Vector3(0, -0.1, 0), Vector3(randf_range(-0.10, 0.10), 1, 0.04).normalized(), alto, [0.15, 0.19, 0.13][k], 4)
+		tipos.append(st.commit())
+		lugares.append([])
+	# los de la orilla del camino, puestos a mano
+	for p: Array in [[-3.3, 9.6, 0, 1.0], [3.5, 8.2, 1, 0.95], [-4.4, 6.0, 1, 1.05], [4.6, 5.0, 0, 1.0], [-3.9, 2.6, 2, 1.1], [4.3, 1.4, 1, 0.9], [-4.6, -1.4, 0, 1.15], [5.0, -2.6, 2, 1.3]]:
+		lugares[p[2]].append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * p[3]), Vector3(p[0], 0, p[1])))
+	# y el monte
+	for i in 46:
+		var lado := -1.0 if i % 2 == 0 else 1.0
+		var p := Vector3(lado * randf_range(5.6, 17.0), 0, 13.0 - 22.0 * (i + randf()) / 46.0)
+		lugares[i % 3].append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * randf_range(0.85, 1.45)), p))
+	for i in 9:  # atras de la casita
+		lugares[i % 3].append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * randf_range(1.1, 1.6)), Vector3(-7.0 + i * 1.75 + randf(), 0, randf_range(-8.5, -6.5))))
 	randomize()
+	for k in 3:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = tipos[k]
+		mm.instance_count = lugares[k].size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, lugares[k][i])
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = _negro
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
 
 
-func _rama(o: Vector3, d: Vector3, l: float, g: float, n: int) -> void:
-	var c := CylinderMesh.new()
-	c.bottom_radius = g
-	c.top_radius = g * 0.62
-	c.height = l * 1.04
-	c.radial_segments = 5
-	c.rings = 0
-	var mi := _malla(c, o + d * l * 0.5, _negro)
-	var lado := d.cross(Vector3(0.3, 0.1, 1)).normalized()
-	mi.basis = Basis(lado, d, lado.cross(d))
+func _rama(st: SurfaceTool, o: Vector3, d: Vector3, l: float, g: float, n: int) -> void:
+	var lados := 6 if n == 4 else (4 if n > 1 else 3)
+	var a := d.cross(Vector3(0.3, 0.1, 1)).normalized()
+	var b := a.cross(d)
+	var fin := g * (0.64 if n > 0 else 0.15)
+	for i in lados:
+		var q := TAU * i / lados
+		var r := TAU * (i + 1) / lados
+		var u := a * cos(q) + b * sin(q)
+		var v := a * cos(r) + b * sin(r)
+		for p: Vector3 in [o + u * g, o + d * l + u * fin, o + v * g, o + v * g, o + d * l + u * fin, o + d * l + v * fin]:
+			st.add_vertex(p)
 	if n == 0:
 		return
-	for i in (3 if n > 3 else 2):
-		var e := Vector3(randf_range(-1, 1), randf_range(-0.25, 0.7), randf_range(-0.7, 0.7))
-		_rama(o + d * l, (d + e * 0.95).normalized(), l * randf_range(0.55, 0.8), g * 0.62, n - 1)
+	for i in (3 if n > 2 else 2):
+		var e := Vector3(randf_range(-1, 1), randf_range(-0.10, 0.65), randf_range(-1, 1))
+		_rama(st, o + d * l * (1.0 if i < 2 else 0.72), (d + e * 0.95).normalized(), l * randf_range(0.48, 0.70), fin * (0.95 if i == 0 else 0.7), n - 1)
+
+
+func _neblina() -> void:
+	_bancos = ShaderMaterial.new()
+	_bancos.shader = load("res://scripts/neblina.gdshader")
+	_bancos.set_shader_parameter("nubes", load("res://arte/texturas/nubes.png"))
+	_bancos.set_shader_parameter("fuerza", 0.50)
+	_bajita = _bancos.duplicate()
+	_bajita.set_shader_parameter("piso", true)
+	_bajita.set_shader_parameter("fuerza", 0.80)
+	var q := QuadMesh.new()
+	q.size = Vector2(36, 5.4)
+	for z: float in [8.4, 5.6, 2.9, 0.4, -6.0]:
+		_malla(q, Vector3(0, 2.7, z), _bancos)
+	var p := PlaneMesh.new()
+	p.size = Vector2(34, 26)
+	for y: float in [0.16, 0.34]:
+		_malla(p, Vector3(y * 6.0, y, 2.6), _bajita)
+	_tono(CIELO)
+
+
+func _tono(c: Color) -> void:
+	for m: ShaderMaterial in [_bancos, _bajita]:
+		m.set_shader_parameter("tono", c * 1.22)
 
 
 func _hojas() -> void:
@@ -238,12 +289,14 @@ func _hojas() -> void:
 func empezar(e: Environment) -> void:
 	ambiente = e
 	e.background_color = CIELO
-	e.fog_density = 0.03
+	e.fog_light_color = CIELO
+	e.fog_density = DENSA
 	e.fog_sky_affect = 0.0  # para que se vea el relampago
 
 
 func terminar() -> void:
 	ambiente.background_color = Color(0.004, 0.005, 0.007)
+	ambiente.fog_light_color = Color(0.030, 0.030, 0.031)
 	ambiente.fog_density = 0.085
 	queue_free()
 
@@ -252,11 +305,18 @@ func relampago() -> void:
 	for f: float in [1.0, 0.25, 0.8, 0.45, 0.2, 0.08, 0.0]:
 		if not is_inside_tree():
 			return
-		ambiente.background_color = CIELO.lerp(Color(0.40, 0.48, 0.62), f)
+		var c := CIELO.lerp(Color(0.40, 0.48, 0.62), f)
+		ambiente.background_color = c
+		await get_tree().process_frame  # el cielo cambia un cuadro despues que lo demas
+		if not is_inside_tree():
+			return
+		ambiente.fog_light_color = c
+		_tono(c)
 		_rayo.light_energy = 0.30 + 1.3 * f
 		_negro.albedo_color = NOCHE.lerp(Color(0.035, 0.045, 0.068), f)
 		await get_tree().create_timer(0.07, false).timeout
 
 
 func abrir() -> void:
+	_adentro.disable_fog = true  # lo de adentro es negro de verdad
 	Ritmo.mueve(hoja, deg_to_rad(84), "puerta_casa")

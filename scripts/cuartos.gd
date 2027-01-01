@@ -75,10 +75,15 @@ func _omni(padre: Node3D, pos: Vector3, c: Color, e: float, r: float) -> OmniLig
 
 func _bano(n: Node3D) -> void:
 	casa.caja("mosaico", Vector3(3.28, 0.006, -6.80), Vector3(4.2, 0.012, 2.16))
-	for d: Array in [[Vector3(3.28, 0.70, -5.74), Vector3(4.2, 1.40, 0.02)], [Vector3(3.28, 0.70, -7.86), Vector3(4.2, 1.40, 0.02)], [Vector3(5.36, 0.70, -6.80), Vector3(0.02, 1.40, 2.16)], [Vector3(1.215, 0.70, -7.42), Vector3(0.02, 1.40, 0.90)]]:
+	for d: Array in [[Vector3(3.28, 0.70, -5.74), Vector3(4.2, 1.40, 0.02)], [Vector3(3.28, 0.70, -7.86), Vector3(4.2, 1.40, 0.02)], [Vector3(5.36, 0.70, -6.80), Vector3(0.02, 1.40, 2.16)], [Vector3(1.215, 0.70, -7.42), Vector3(0.02, 1.40, 0.90)], [Vector3(1.215, 0.70, -5.78), Vector3(0.02, 1.40, 0.10)]]:
 		casa.caja("azulejo", d[0], d[1])
 		casa.caja("techo", d[0] + Vector3(0, 1.55, 0), Vector3(d[1].x, 1.70, d[1].z))
 		casa.caja("negro", d[0] + Vector3(0, 0.71, 0), Vector3(d[1].x + 0.012, 0.05, d[1].z + 0.012))
+	# arriba de la puerta, y su marco por este lado
+	casa.caja("techo", Vector3(1.215, 2.68, -6.40), Vector3(0.02, 0.84, 1.24))
+	casa.caja("madera", Vector3(1.225, 1.065, -5.845), Vector3(0.05, 2.13, 0.05))
+	casa.caja("madera", Vector3(1.225, 1.065, -6.955), Vector3(0.05, 2.13, 0.07))
+	casa.caja("madera", Vector3(1.230, 2.20, -6.40), Vector3(0.06, 0.15, 1.24))
 	casa.choque(Vector3(4.96, 0.4, -6.80), Vector3(0.80, 0.8, 1.9))
 	casa.choque(Vector3(2.95, 0.5, -7.62), Vector3(0.55, 1.0, 0.42))
 	casa.choque(Vector3(4.02, 0.4, -7.50), Vector3(0.42, 0.8, 0.62))
@@ -89,6 +94,13 @@ func _bano(n: Node3D) -> void:
 	casa.modelo(n, "tina", rosa).position = Vector3(4.96, 0, -6.80)
 	casa.modelo(n, "lavabo", rosa).position = Vector3(2.95, 0, -7.62)
 	casa.modelo(n, "inodoro", rosa).position = Vector3(4.02, 0, -7.50)
+	var hueso: StandardMaterial3D = rosa.duplicate()
+	hueso.albedo_color = Color(0.30, 0.27, 0.20)
+	hueso.uv1_scale = Vector3.ONE * 1.7
+	hueso.roughness = 0.55
+	casa.modelo(n, "asiento", hueso).position = Vector3(4.02, 0, -7.50)
+	casa.cilindro(n, "cromo", Vector3(4.02 - 0.225, 0.70, -7.50 - 0.175), 0.009, 0.009, 0.04, Vector3(0, 0, PI / 2))
+	casa.cilindro(n, "cromo", Vector3(4.02 - 0.243, 0.692, -7.50 - 0.140), 0.010, 0.007, 0.085, Vector3(PI / 2 + 0.18, 0, 0))
 	# llaves y regadera
 	for x: float in [-0.16, 0.16]:
 		casa.cilindro(n, "cromo", Vector3(2.95 + x, 0.97, -7.79), 0.028, 0.022, 0.06)
@@ -293,10 +305,10 @@ func _oficina(n: Node3D) -> void:
 			casa.caja("madera", Vector3(0, 0, 0), Vector3(0.026, 0.205, 0.47))
 			casa.caja("madera", Vector3(0.012, 0, 0), Vector3(0.012, 0.15, 0.40))
 			casa.caja("laton", Vector3(0.034, 0, 0), Vector3(0.034, 0.022, 0.13))
-			casa.caja("piso", Vector3(-0.29, -0.085, 0), Vector3(0.56, 0.012, 0.43))
+			casa.caja("tabla", Vector3(-0.29, -0.085, 0), Vector3(0.56, 0.012, 0.43))
 			for s: float in [-1.0, 1.0]:
-				casa.caja("piso", Vector3(-0.29, -0.02, s * 0.215), Vector3(0.56, 0.13, 0.012))
-			casa.caja("piso", Vector3(-0.565, -0.02, 0), Vector3(0.012, 0.13, 0.43))
+				casa.caja("tabla", Vector3(-0.29, -0.02, s * 0.215), Vector3(0.56, 0.13, 0.012))
+			casa.caja("tabla", Vector3(-0.565, -0.02, 0), Vector3(0.012, 0.13, 0.43))
 			if i in [0, 1, 3, 4]:
 				casa.caja("papelito", Vector3(0, 0, 0), Vector3(0.21, 0.004 + 0.006 * (i % 2), 0.28), Transform3D(Basis(Vector3.UP, 0.3 - i * 0.17), Vector3(-0.18, -0.072, 0.02)))
 			if i == 2:
@@ -446,9 +458,10 @@ func _vacio(n: Node3D) -> void:
 	mecedora.rotation.y = 0.30
 
 
-## Polvo en todo el piso, menos donde estuvo el reloj. Y en la pared, su silueta.
+## Polvo en todo el cuarto, menos donde estuvo el reloj.
 func _polvo(n: Node3D) -> void:
-	for d: Array in [["polvo", Vector2(4.64, 5.0), Vector3(-3.48, 0.004, -2.5), Vector3(-PI / 2, 0, 0)], ["marca_reloj", Vector2(0.68, 2.45), Vector3(-5.735, 1.225, RELOJ.z), Vector3(0, PI / 2, 0)]]:
+	_polvo_paredes(n)
+	for d: Array in [["polvo", Vector2(4.64, 5.0), Vector3(-3.48, 0.004, -2.5), Vector3(-PI / 2, 0, 0)]]:
 		var q := QuadMesh.new()
 		q.size = d[1]
 		var m := StandardMaterial3D.new()
@@ -486,6 +499,40 @@ func _polvo(n: Node3D) -> void:
 	b.add_child(_choque_reloj)
 	b.position = RELOJ + Vector3(0, 1.1, 0)
 	add_child(b)
+
+
+func _polvo_paredes(n: Node3D) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# [normal, donde empieza, hacia donde corre, cuanto]. El tapiz, la madera de abajo y sus filos
+	for p: Array in [
+		[Vector3.RIGHT, Vector3(-5.80, 0, 0.0), Vector3.FORWARD, 5.0],
+		[Vector3.LEFT, Vector3(-1.16, 0, -5.0), Vector3.BACK, 2.42],
+		[Vector3.LEFT, Vector3(-1.16, 0, -1.42), Vector3.BACK, 1.42],
+		[Vector3.BACK, Vector3(-5.80, 0, -4.92), Vector3.RIGHT, 4.64],
+		[Vector3.FORWARD, Vector3(-1.16, 0, -0.08), Vector3.LEFT, 4.64],
+	]:
+		_cara(st, p[0], p[1] + p[0] * 0.004, p[2] * p[3], Vector3.UP * 3.0)
+		_cara(st, p[0], p[1] + p[0] * 0.030, p[2] * p[3], Vector3.UP * 0.80)
+		_cara(st, p[0], p[1] + p[0] * 0.038 + Vector3.UP * 0.80, p[2] * p[3], Vector3.UP * 0.06)
+		_cara(st, Vector3.UP, p[1] + p[0] * 0.038 + Vector3.UP * 0.863, p[2] * p[3], -p[0] * 0.038)
+	# arriba de la puerta
+	_cara(st, Vector3.LEFT, Vector3(-1.164, 2.30, -2.58), Vector3.BACK * 1.16, Vector3.UP * 0.70)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/polvo.gdshader")
+	m.set_shader_parameter("nubes", load("res://arte/texturas/nubes.png"))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	_polvos.append(mi)
+
+
+func _cara(st: SurfaceTool, normal: Vector3, o: Vector3, a: Vector3, b: Vector3) -> void:
+	st.set_normal(normal)
+	for v: Vector3 in ([o, o + b, o + a, o + a, o + b, o + a + b] if a.cross(b).dot(normal) > 0.0 else [o, o + a, o + b, o + b, o + a, o + a + b]):
+		st.add_vertex(v)
 
 
 ## El mismo cuarto, la noche en que ella entro: sin polvo y con el reloj parado a las 2:51.

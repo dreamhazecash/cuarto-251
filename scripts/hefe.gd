@@ -11,8 +11,8 @@ const GOLPES := [0.35, 0.56, 0.78, 1.03]
 const PORTAZO := 2.72
 const FIN := 3.8
 const NITIDO := 1.5  # las imagenes vienen mas grandes que el dibujo de 1920 x 1080
-const LUGAR := [283.75, 656.25, 968.75, 1281.25]
-const ARRIBA := 197.0
+const LUGAR := [86.0, 504.0, 924.0, 1339.0]
+const ARRIBA := 237.0
 
 var _t := 0.0
 var _listo := 3  # unos cuadros para cargar todo antes de empezar
@@ -50,7 +50,7 @@ func _ready() -> void:
 	_estudio.texture = load("res://arte/hefe/estudio.png")
 	_estudio.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_estudio.modulate = Color(1.0, 0.965, 0.87)
-	_estudio.position = Vector2(960.0 - _estudio.texture.get_width() * 0.5, 878.0)
+	_estudio.position = Vector2(960.0 - _estudio.texture.get_width() * 0.5, 846.0)
 	_estudio.visible = false
 	_marco.add_child(_estudio)
 	_voz = AudioStreamPlayer.new()

@@ -29,6 +29,7 @@ var huellas_salen: Node3D
 var silla_250: Node3D       # bien acomodada, hasta que alguien la tira
 var _choque_silla: StaticBody3D
 var bulto: MeshInstance3D  # la cobija, cuando alguien lo tapo
+var rebote: ShaderMaterial  # la luz que rebota debajo de la cama
 var _humo: ShaderMaterial
 var hoja_izq: Node3D
 var hoja_der: Node3D
@@ -85,6 +86,13 @@ func _materiales() -> void:
 	_mat("papel", 1.6)
 	_mat("piso", 1.6, 0.62)
 	_mat("madera", 1.0, 0.55)
+	# la de adentro de los cajones: sin barniz, mas clara y sin tablas
+	var tabla: StandardMaterial3D = mats["madera"].duplicate()
+	tabla.albedo_color = Color(1.0, 0.93, 0.80)
+	tabla.normal_enabled = false
+	tabla.roughness = 0.95
+	tabla.metallic_specular = 0.1
+	mats["tabla"] = tabla
 	_mat("techo", 3.2)
 	_mat("cobija", 0.9)
 	_mat("tela", 0.4)
@@ -114,7 +122,7 @@ func caja(material: String, c: Vector3, t: Vector3, base := Transform3D.IDENTITY
 		_acum[material] = s
 	var st: SurfaceTool = _acum[material]
 	var esc: float = mats[material].get_meta("metros")
-	var veta := material == "madera"
+	var veta := material in ["madera", "tabla"]
 	for eje in 3:
 		for signo: float in [-1.0, 1.0]:
 			var n := Vector3.ZERO
@@ -343,22 +351,22 @@ func _escalera() -> void:
 		caja("madera", Vector3(s, 1.24, -12.68), Vector3(0.18, 0.08, 0.18))
 
 
-func _hoja(numero: String) -> void:
+func _hoja() -> void:
 	caja("madera", Vector3(0.49, 1.06, 0), Vector3(0.96, 2.10, 0.045))
 	for y: float in [0.52, 1.52]:
 		for x: float in [0.27, 0.71]:
 			_tablero(Vector2(x, y), Vector2(0.33, 0.78), Vector2(0.25, 0.70), 0.0225, 0.0375)
 	caja("laton", Vector3(0.90, 1.0, 0), Vector3(0.05, 0.17, 0.056))
-	caja("laton", Vector3(0.49, 1.99, 0), Vector3(0.17, 0.085, 0.056))
 	caja("laton", Vector3(0.88, 1.03, 0), Vector3(0.045, 0.045, 0.15))
-	_numero_pendiente = numero
-
-
-var _numero_pendiente := ""
 
 
 func puerta(pos: Vector3, giro: float, numero: String) -> Node3D:
-	var n := _aparte("Puerta" + numero, pos, giro, _hoja.bind(numero))
+	# la placa va nada mas del lado del pasillo
+	var s := -signf(pos.x) * signf(Basis(Vector3.UP, giro).z.x)
+	var n := _aparte("Puerta" + numero, pos, giro, func() -> void:
+		_hoja()
+		if numero != "":
+			caja("laton", Vector3(0.49, 1.99, s * 0.0253), Vector3(0.17, 0.085, 0.0055)))
 	# el choque va pegado a la hoja: si la puerta gira, el choque gira con ella
 	var b := StaticBody3D.new()
 	var f := CollisionShape3D.new()
@@ -369,9 +377,9 @@ func puerta(pos: Vector3, giro: float, numero: String) -> Node3D:
 	b.position = Vector3(0.49, 1.05, 0)
 	n.add_child(b)
 	n.set_meta("choque", f)
-	for s: float in [1.0, -1.0]:
+	if numero != "":
 		var l := Label3D.new()
-		l.text = _numero_pendiente
+		l.text = numero
 		l.font_size = 40
 		l.pixel_size = 0.0014
 		l.outline_size = 0
@@ -396,6 +404,9 @@ const PUERTAS := {
 
 func _puertas() -> void:
 	entrada = puerta(Vector3(-0.49, 0, 0.97), 0, "")  # por aqui entraron; ya no abre
+	for s: float in [-1.0, 1.0]:
+		caja("madera", Vector3(s * 0.555, 1.065, 0.965), Vector3(0.12, 2.13, 0.13))
+	caja("madera", Vector3(0, 2.195, 0.965), Vector3(1.29, 0.15, 0.16))
 	_rendija()
 	for k: String in PUERTAS:
 		var d: Array = PUERTAS[k]
@@ -554,6 +565,16 @@ func _cuarto_248() -> void:
 	a.position = Vector3(5.05, 0.72, z)
 	add_child(a)
 	choque(Vector3(4.37, 0.45, z), Vector3(2.0, 0.9, 1.1))
+	var abajo := PlaneMesh.new()
+	abajo.size = Vector2(2.3, 1.5)
+	var mr := MeshInstance3D.new()
+	mr.mesh = abajo
+	rebote = ShaderMaterial.new()
+	rebote.shader = load("res://scripts/rebote.gdshader")
+	rebote.set_shader_parameter("piso", load("res://arte/texturas/piso.png"))
+	mr.material_override = rebote
+	mr.position = Vector3(4.35, 0.004, z)
+	add_child(mr)
 	oso = Node3D.new()
 	add_child(oso)
 	oso.position = Vector3(4.86, 0.70, z + 0.24)
@@ -682,7 +703,7 @@ func _cuarto_249() -> void:
 	radio.add_child(caratula)
 	var aguja := MeshInstance3D.new()
 	var qa := QuadMesh.new()
-	qa.size = Vector2(0.003, 0.07)
+	qa.size = Vector2(0.004, 0.07)
 	aguja.mesh = qa
 	aguja.material_override = _liso("aguja", Color(0.35, 0.03, 0.02))
 	aguja.position = Vector3(0.10, 0.205, 0.107)
