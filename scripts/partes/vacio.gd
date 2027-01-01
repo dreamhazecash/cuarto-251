@@ -5,10 +5,9 @@ extends Parte
 ## cuantos segundos espera, y que hora marca
 const CAMPANADAS := [[25.0, 60.0], [15.0, 120.0], [5.0, 171.0]]
 const CARATULA := Cuartos.RELOJ + Vector3(0.13, 1.88, 0)
-const CALLADO := 1.3  # lo que se le ve antes de que llore
-## En que segundo cae cada sollozo. Lo dice herramientas/llanto_nino.py
-const SOLLOZOS := [0.34, 1.02, 1.48, 2.20, 2.78, 3.35, 3.93]
-## En los mas fuertes, la puerta de enfrente da el azote. Las demas van antes, una tras otra, desde el fondo de la casa
+const CALLADO := 1.0  # lo que se le ve, y ya
+const LLORA := 4.06   # lo que se le oye. Lo dice herramientas/llanto_nino.py
+## En los sollozos mas fuertes, la puerta de enfrente da el azote. Las demas van antes, una tras otra, desde el fondo de la casa
 const GOLPES := [0.38, 1.50, 2.78, 3.95]
 const OLA := 0.38
 const FILA := ["245", "250", "249", "247", "248", "246"]
@@ -24,6 +23,9 @@ var _horas := 0  # 0: no ha salido el reloj. 1: ya esta. 4: ya dio las tres camp
 var _t_reloj := 0.0
 var _encerrado := false
 var n_en := Vector3.ZERO
+var _desatada := false   # la casa se esta azotando
+var _paso := {}          # las puertas por donde va pasando
+var _jalan := {}         # lo que mueve a cada cosa
 var _sin_cama := false    # el 248 no abre mientras lo buscan
 
 
@@ -120,15 +122,16 @@ func _reloj_loco() -> void:
 	_en_la_esquina()
 
 
-## Se apaga la lampara y se ve poquisimo. En una esquina hay un nino sentado, callado. Luego llora 4 segundos, y con cada sollozo se azota toda la casa.
-## Se calla de golpe, la puerta se queda abierta y hay que correr. Esta vez el cuarto de Luka no abre.
+## Se apaga la lampara y se ve poquisimo. En una esquina hay un nino sentado, callado. Lo ve un segundo y ya no esta.
+## Entonces llora, 4 segundos, y con cada sollozo se azota toda la casa. La lampara prende y Luka ya puede salir a ver.
+## Se calla de golpe y hay que correr. Esta vez el cuarto de Luka no abre.
 func _en_la_esquina() -> void:
 	var c := casa.cuartos
 	juego.falla = true
 	jugador.parpadeo = 0.0
 	juego.tocar("clic", -4)
 	juego.velo.set_shader_parameter("negro", 1.0)
-	jugador.quieto = true  # puede voltear, pero no irse
+	jugador.quieto = true  # puede voltear, pero no irse. Nada mas mientras ve al nino
 	c.reloj.poner(180.0)
 	_sin_cama = true
 	if not c.sangre.visible and randf() < 0.5:
@@ -139,68 +142,75 @@ func _en_la_esquina() -> void:
 			c.cortina.scale.z = 1.0
 			juego.bano._bano = ""
 	juego._miedo_meta = 0.8
+	casa.puerta_ya("248", false)
 	for k: String in casa.puertas:
 		casa.puertas[k].mueve = true
-		casa.puertas[k].nodo.get_meta("choque").set_deferred("disabled", true)
+		casa.ver_cuarto(k, true)
+		if k != "248":  # esa nada mas se sacude: no deja pasar
+			casa.puertas[k].nodo.get_meta("choque").set_deferred("disabled", true)
 	var n := Nino.new()
 	add_child(n)
 	n.armar(casa)
 	n.sienta(_esquina(), jugador.position)
+	var d := Desatado.new()
+	add_child(d)
+	d.armar(casa)
 	await juego.esperar(0.45)
-	create_tween().tween_method(func(f: float) -> void: juego.velo.set_shader_parameter("negro", f), 1.0, PENUMBRA, 0.35)
+	create_tween().tween_method(func(f: float) -> void: juego.velo.set_shader_parameter("negro", f), 1.0, PENUMBRA, 0.25)
 	# aparece y no hace nada. En ese rato las puertas se abren solas, sin ruido
-	var t := 0.0
+	_azota_todo(CALLADO + GOLPES[0] - OLA, d, true)
 	var visto := 0.0
-	var s: AudioStreamPlayer3D
-	var d: Desatado
-	var i := -1
-	var g := 0
-	while i < SOLLOZOS.size():
+	var t := 0.0
+	while visto < CALLADO and t < 4.0:
 		await juego.cuadro()
-		var dt := get_process_delta_time()
-		t += dt
-		if i < 0:
-			if t < 0.35 + CALLADO:
-				if t - dt < 0.75 and t >= 0.75:
-					d = Desatado.new()
-					add_child(d)
-					d.armar(casa)
-					_azota_todo(0.35 + CALLADO - 0.75 + GOLPES[0] - OLA, d, true)
-			else:
-				# llora, y en los sollozos mas fuertes se azota todo
-				i = 0
-				t = 0.0
-				s = juego._sonido3("llanto_nino", n.position + Vector3(0, 0.5, 0), -1, 3.5)
-				s.play()
-				juego.tocar("desatado", -2.5)
-				d.empieza()
-		else:
-			if g < GOLPES.size() and t >= GOLPES[g] - OLA:
-				_azota_todo(GOLPES[g + 1] - GOLPES[g] if g + 1 < GOLPES.size() else 0.0, d)
-				g += 1
-			if t >= SOLLOZOS[i]:
-				n.solloza()
-				i += 1
+		t += get_process_delta_time()
 		if jugador.ve(n.position + Vector3(0, 0.3, 0), 0.62):
-			visto += dt
+			if t > 0.2:  # ya se distingue
+				visto += get_process_delta_time()
 		elif visto < 0.8:
 			# si volteo para otro lado, esta en la esquina de ese lado
 			n.sienta(_esquina(), jugador.position)
-			if s:
-				s.position = n.position + Vector3(0, 0.5, 0)
-	await juego.esperar(0.13)
+	# ya no esta. Nada mas se oye
+	juego.velo.set_shader_parameter("negro", 1.0)
+	var s := juego._sonido3("llanto_nino", n.position + Vector3(0, 0.5, 0), -1, 3.5)
+	n.queue_free()
+	s.play()
+	juego.tocar("desatado", -2.5)
+	d.empieza()
+	_desatada = true
+	juego._ojos = 1.0  # que alcance a ver
+	jugador.quieto = false
+	jugador.linterna(true)
+	controles.linterna_on = true
+	t = 0.0
+	var g := 0
+	while t < LLORA:
+		await juego.cuadro()
+		t += get_process_delta_time()
+		juego.velo.set_shader_parameter("negro", 1.0 - smoothstep(0.10, 0.25, t))
+		# con cada azote la lampara casi se apaga, y regresa
+		jugador.parpadeo = clampf(1.0 - 0.75 * d.fuerza(), 0.25, 1.0) if t > 0.12 else 0.0
+		_no_estorben()
+		if g < GOLPES.size() and t >= GOLPES[g] - OLA:
+			_azota_todo(GOLPES[g + 1] - GOLPES[g] if g + 1 < GOLPES.size() else 0.0, d)
+			g += 1
 	# de golpe, nada
 	juego.velo.set_shader_parameter("negro", 1.0)
+	jugador.parpadeo = 0.0
 	s.queue_free()
-	n.queue_free()
 	d.acaba()
 	jugador.susto = 0.0
-	await juego.esperar(1.0)
+	await juego.esperar(0.7)
+	_no_estorben()  # a oscuras tambien camino
+	for x: Tween in _jalan.values():
+		x.kill()
+	_jalan.clear()
+	_desatada = false
 	for k: String in casa.puertas:
 		casa.puertas[k].mueve = false
-		casa.puerta_ya(k, k == "246")  # la de este cuarto se queda abierta
+		casa.puerta_ya(k, k == "246" or _paso.has(k))  # la de ese cuarto, y donde este parado, se quedan abiertas
+	_paso.clear()
 	juego.velo.set_shader_parameter("negro", 0.0)
-	jugador.quieto = false
 	juego.falla = false
 	for f: float in [0.15, 0.8, 0.0, 0.5, 1.0]:
 		jugador.parpadeo = f
@@ -214,7 +224,13 @@ func _en_la_esquina() -> void:
 func _azota_todo(falta: float, d: Desatado, callado := false) -> void:
 	for i in FILA.size():
 		var k: String = FILA[i]
-		_azota(casa.puertas[k].nodo, "rotation:y", deg_to_rad(Casa.PUERTAS[k][1]), deg_to_rad(Casa.PUERTAS[k][2]), OLA * i / 5.0, falta, callado, d if k == "246" else null)
+		if k == "248":
+			if not callado:
+				_sacude_248(OLA * i / 5.0)
+		else:
+			_azota(casa.puertas[k].nodo, "rotation:y", deg_to_rad(Casa.PUERTAS[k][1]), deg_to_rad(Casa.PUERTAS[k][2]), OLA * i / 5.0, falta, callado, k)
+	if not callado:
+		_pega(d)
 	_azota(casa.hoja_izq, "rotation:y", 0.0, deg_to_rad(-75), OLA * 0.25, falta, callado)
 	_azota(casa.hoja_der, "rotation:y", 0.0, deg_to_rad(75), OLA * 0.40, falta, callado)
 	var c := casa.cuartos
@@ -226,19 +242,60 @@ func _azota_todo(falta: float, d: Desatado, callado := false) -> void:
 		_azota(c.archivos[i], "position:z", -13.315, -12.915, OLA * i / 3.0, falta, callado)
 
 
-func _azota(n: Node3D, que: String, cerrado: float, abierto: float, espera: float, falta: float, callado: bool, d: Desatado = null) -> void:
+func _azota(n: Node3D, que: String, cerrado: float, abierto: float, espera: float, falta: float, callado: bool, k := "") -> void:
 	if not callado:
 		await juego.esperar(maxf(0.01, espera - 0.13))
-		create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC).tween_property(n, que, cerrado, 0.13)
-		await juego.esperar(0.12)
-		if d:  # la que tiene enfrente
-			juego.tocar("azota_251", -10, casa.manija("246"), 3.0, randf_range(0.80, 0.90))
-			d.golpe()
-			jugador.susto = 2.0
-			create_tween().tween_property(jugador, "susto", 0.55, 0.7)
-		await juego.esperar(0.12)
-	if falta > 0.0:
-		create_tween().set_trans(Tween.TRANS_SINE).tween_property(n, que, lerpf(cerrado, abierto, randf_range(0.5, 0.8)), falta - (0.25 if callado else 0.50))
+		if _desatada and not _paso.has(k):
+			_mueve(n, que, cerrado, 0.13, Tween.TRANS_CUBIC, Tween.EASE_IN)
+		await juego.esperar(0.24)
+	if falta > 0.0 and not _paso.has(k) and (_desatada or callado):
+		_mueve(n, que, lerpf(cerrado, abierto, randf_range(0.7, 0.95)), falta - (0.25 if callado else 0.50), Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+
+
+func _mueve(n: Node3D, que: String, a: float, s: float, como: Tween.TransitionType, ease: Tween.EaseType) -> void:
+	if _jalan.has(n) and _jalan[n].is_valid():
+		_jalan[n].kill()
+	_jalan[n] = create_tween().set_ease(ease).set_trans(como)
+	_jalan[n].tween_property(n, que, a, s)
+
+
+## Cuando pega la mas fuerte, brinca todo lo demas.
+func _pega(d: Desatado) -> void:
+	await juego.esperar(OLA - 0.01)
+	if not _desatada:
+		return
+	if not _paso.has("246"):
+		# de cerca no suena mas fuerte: ya esta todo lo demas
+		var cerca := minf(0.0, linear_to_db(jugador.position.distance_to(casa.manija("246")) / 3.0))
+		juego.tocar("azota_251", -11.5 + cerca, casa.manija("246"), 3.0, randf_range(0.80, 0.90))
+	d.golpe()
+	jugador.susto = 1.3
+	create_tween().tween_property(jugador, "susto", 0.35, 0.6)
+
+
+## La del cuarto de Luka no abre. Algo la jala desde adentro.
+func _sacude_248(espera: float) -> void:
+	await juego.esperar(maxf(0.01, espera))
+	var n: Node3D = casa.puertas["248"].nodo
+	var t := create_tween()
+	for i in 7:
+		t.tween_property(n, "rotation:y", deg_to_rad(90.0 - (3.4 - 0.4 * i) * (1 - i % 2)), 0.055)
+
+
+## La puerta por donde va pasando se queda abierta, para que no le pegue.
+func _no_estorben() -> void:
+	for k: String in casa.puertas:
+		if k == "248":
+			continue
+		var q: Array = Casa.PUERTAS[k]
+		var hueco: Vector3 = q[0] + Basis(Vector3.UP, deg_to_rad(q[1])) * Vector3(0.49, 0, 0)
+		hueco.y = jugador.position.y
+		var lejos := jugador.position.distance_to(hueco)
+		if lejos < 1.15 and not _paso.has(k):
+			_paso[k] = true
+			_mueve(casa.puertas[k].nodo, "rotation:y", deg_to_rad(q[2]), 0.22, Tween.TRANS_SINE, Tween.EASE_OUT)
+		elif lejos > 1.6:
+			_paso.erase(k)
 
 
 ## La esquina que le queda mas enfrente.

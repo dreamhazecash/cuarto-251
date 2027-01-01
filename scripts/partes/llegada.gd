@@ -274,10 +274,8 @@ func _empezar_busqueda() -> void:
 	juego.sustos._suelto_en = juego.sustos._susto_en + randf_range(5.0, 25.0)
 	juego.sustos._algo_en = juego._t_libre
 	# al bano: primero la regadera, y luego una cosa distinta cada vez
-	# la sangre y el espejo van con la llave
+	# la sangre sale con el signo, y el espejo con la llave
 	var luego := ["cortina"]
-	if not casa.cuartos.llave.visible and not juego.sala._senal:
-		luego.append("sangre")
 	if juego.bano._bano_falta.has("espejo"):
 		luego.append("espejo")
 	luego.shuffle()

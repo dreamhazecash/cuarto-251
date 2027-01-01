@@ -230,7 +230,7 @@ func _a_oscuras(dt: float) -> void:
 	var busca := etapa == "buscar_linterna"
 	# cuando hay peligro, o esta escondido, se ve igual que siempre
 	var apago := etapa == "libre" and not jugador.linterna_on and not evento and not huyendo and not jugador.escondido
-	_ojos = move_toward(_ojos, 1.0 if busca or apago else 0.0, dt * (0.22 if busca else 0.8))
+	_ojos = move_toward(_ojos, 1.0 if busca or apago or vacio._desatada else 0.0, dt * (0.22 if busca else 0.8))
 	_entorno.ambient_light_energy = lerpf(0.16, 0.34, _ojos)
 	_entorno.fog_density = lerpf(0.085, 0.125, _ojos)
 	jugador.cerca = _ojos
@@ -313,4 +313,5 @@ func _revisar() -> void:
 			vacio._sale_vacio()
 	for k: String in ["245", "246", "247"]:
 		var d: Dictionary = casa.puertas[k]
-		casa.ver_cuarto(k, d.abierta or d.mueve or _dentro == k)
+		var lejos := k == "245" and vacio._desatada and p.z > -7.0  # a oscuras no se alcanza a ver; asi no se traba
+		casa.ver_cuarto(k, (d.abierta or d.mueve or _dentro == k) and not lejos)

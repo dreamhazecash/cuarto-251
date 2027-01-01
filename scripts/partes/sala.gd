@@ -6,7 +6,7 @@ var _tocando := false
 var _t_aguja: Tween
 var _tele := 0  # 0 falta, 1 pura estatica, 2 ya la vio
 var _s_tele: AudioStreamPlayer3D
-var _senal := false            # ya salio en la tele, y en la pared del bano
+var _senal := false            # ya salio en la tele, y en la puerta del bano
 
 
 ## Pista: mientras Luka toca el radio, la senal casi entra. Le falta algo.
@@ -101,9 +101,8 @@ func _cinta(m: ShaderMaterial) -> bool:
 		if no > 1.0:
 			_acerca(68.0, 0.4)
 			return false
-	# si todavia no tiene la llave, antes de apagarse le ensena donde
-	if casa.cuartos.llave.visible:
-		_pon_senal()
+	# antes de apagarse le ensena el signo. Hasta que lo ve completo aparece la llave
+	if not _senal:
 		_s_tele.volume_db = -16.0
 		t = 0.0
 		while t < 2.4:
@@ -118,6 +117,7 @@ func _cinta(m: ShaderMaterial) -> bool:
 				m.set_shader_parameter("marca", 0.0)
 				_acerca(68.0, 0.4)
 				return false
+		_pon_senal()
 	_s_tele.volume_db = -80.0
 	juego.tocar("clic", 2, casa.tele_imagen.global_position)
 	casa.tele_imagen.visible = false
@@ -125,13 +125,14 @@ func _cinta(m: ShaderMaterial) -> bool:
 	return true
 
 
-## En la pared, arriba del deposito, queda la misma senal. Y la tina, con sangre.
+## En la puerta del bano queda la misma senal. Adentro, la llave en el deposito, y la tina con sangre.
 func _pon_senal() -> void:
 	if _senal:
 		return
 	_senal = true
 	var c := casa.cuartos
 	c.senal.visible = true
+	c.llave.visible = true
 	c.sangre.visible = true
 	if juego.bano._cortina == 1:
 		juego.bano._cortina = 0

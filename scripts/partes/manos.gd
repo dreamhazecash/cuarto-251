@@ -32,7 +32,7 @@ func _sacude(p: Node3D, cerrada: float, veces := 2) -> void:
 ## Todo lo que se puede tocar ahora: [nombre, punto, tamano en metros, que tan lejos alcanza]
 func tocables() -> Array:
 	var l := []
-	if not jugador.activo or jugador.escondido or jugador.quieto:
+	if not jugador.activo or jugador.escondido or jugador.quieto or juego.vacio._desatada:
 		return l
 	if juego.etapa in ["corre", "linterna"]:
 		return l
@@ -307,8 +307,6 @@ func _guarda_llave() -> void:
 	await juego.esperar(0.12)
 	juego.tocar("metal", -19, null, 3.0, 1.45)
 	juego.bano._bano_falta.erase("sangre")
-	if not juego.sala._senal and juego.etapa == "libre":
-		juego.bano._bano_falta.append("sangre")  # la encontro solo: la sangre la vera otro dia
 	var toca := Bano._cae_espejo
 	Bano._cae_espejo = not Bano._cae_espejo
 	if not toca:

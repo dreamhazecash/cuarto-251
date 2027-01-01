@@ -18,7 +18,7 @@ var _silla_gira := 0.30
 var espejo: Node3D
 var vidrios: Node3D
 var sangre: Node3D
-var senal: MeshInstance3D  # la misma que sale en la tele
+var senal: MeshInstance3D  # la misma que sale en la tele. Va en la puerta del bano, apenas marcada
 var chorro: Node3D
 var cortina: Node3D
 var luz_ventana: OmniLight3D
@@ -123,6 +123,7 @@ func _bano(n: Node3D) -> void:
 	n.add_child(llave)
 	llave.position = Vector3(4.00, 0.744, -7.772)
 	llave.rotation = Vector3(-0.35, PI / 2, 0)
+	llave.visible = false  # no esta hasta que la tele le dice donde
 	casa.cilindro(n, "perilla", Vector3(3.93, 0.742, -7.735), 0.004, 0.004, 0.17, Vector3(0, 0, PI / 2 - 0.12))
 	var hueso: StandardMaterial3D = rosa.duplicate()
 	hueso.albedo_color = Color(0.30, 0.27, 0.20)
@@ -227,18 +228,19 @@ func _bano(n: Node3D) -> void:
 	sangre.visible = false
 	senal = MeshInstance3D.new()
 	var qs := QuadMesh.new()
-	qs.size = Vector2(0.18, 0.18)
+	qs.size = Vector2(0.21, 0.21)
 	senal.mesh = qs
 	var ms := StandardMaterial3D.new()
 	ms.albedo_texture = load("res://arte/texturas/senal.png")
-	ms.albedo_color = Color(0.13, 0.004, 0.003)
+	ms.albedo_color = Color(0.72, 0.50, 0.34, 0.36)  # como rasgunado: se le ve lo claro a la madera
 	ms.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ms.roughness = 0.25
+	ms.roughness = 0.9
+	ms.render_priority = 2
 	senal.material_override = ms
-	senal.position = Vector3(4.05, 1.10, -7.846)
-	senal.rotation.z = 0.06
+	senal.position = Vector3(0.71, 1.38, -0.0385)  # en un tablero, del lado del pasillo
+	senal.rotation = Vector3(0, PI, 0.06)
 	senal.visible = false
-	n.add_child(senal)
+	casa.puertas["247"].nodo.add_child(senal)
 	_chorro(n)
 	_vidrios(n)
 

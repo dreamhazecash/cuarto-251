@@ -36,6 +36,11 @@ func _suma(n: Node3D, como: String) -> void:
 		_cosas.append([n, n.transform, como, randf_range(0.8, 1.25)])
 
 
+## Que tan recio fue el ultimo azote, de 1 a 0.
+func fuerza() -> float:
+	return _golpe
+
+
 func golpe() -> void:
 	_golpe = 1.0
 
@@ -43,7 +48,7 @@ func golpe() -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_golpe = move_toward(_golpe, 0.0, dt * 1.3)
-	var f := clampf(0.55 + 0.11 * _t, 0.0, 1.0) * (0.35 + 0.65 * _golpe)  # con cada azote brinca todo, y se va calmando
+	var f := clampf(0.80 + 0.05 * _t, 0.0, 1.0) * (0.50 + 0.50 * _golpe)  # con cada azote brinca todo, y se va calmando
 	for x: Array in _cosas:
 		var n: Node3D = x[0]
 		var t: float = _t * x[3] * 0.55  # lento, que pese
@@ -51,9 +56,9 @@ func _process(dt: float) -> void:
 		var b := absf(sin(t * 19.0)) * f
 		match x[2]:
 			"cuadro":  # cuelga de su clavo y pega contra la pared
-				n.transform = x[1] * Transform3D(Basis(Vector3.BACK, a * 0.30) * Basis(Vector3.RIGHT, -b * 0.16), Vector3(0, 0.33, 0)) * Transform3D(Basis(), Vector3(0, -0.33, 0))
+				n.transform = x[1] * Transform3D(Basis(Vector3.BACK, a * 0.62) * Basis(Vector3.RIGHT, -b * 0.24), Vector3(0, 0.33, 0)) * Transform3D(Basis(), Vector3(0, -0.33, 0))
 			"salta":
-				n.transform = x[1] * Transform3D(Basis(Vector3.BACK, a * 0.10) * Basis(Vector3.RIGHT, (b - 0.5 * f) * 0.10), Vector3(a * 0.02, b * 0.045, 0))
+				n.transform = x[1] * Transform3D(Basis(Vector3.BACK, a * 0.20) * Basis(Vector3.RIGHT, (b - 0.5 * f) * 0.22), Vector3(a * 0.05, b * 0.12, 0))
 			"vibra":
 				n.transform = Transform3D(Basis(), Vector3(a * 0.018, b * 0.016, (b - 0.5 * f) * 0.030)) * x[1]
 			"cortina":
