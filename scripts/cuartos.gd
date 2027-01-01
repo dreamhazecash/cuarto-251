@@ -18,6 +18,7 @@ var _silla_gira := 0.30
 var espejo: Node3D
 var vidrios: Node3D
 var sangre: Node3D
+var senal: MeshInstance3D  # la misma que sale en la tele
 var chorro: Node3D
 var cortina: Node3D
 var luz_ventana: OmniLight3D
@@ -117,6 +118,7 @@ func _bano(n: Node3D) -> void:
 	casa.caja("fierro", Vector3(4.02, 0.690, -7.735), Vector3(0.38, 0.01, 0.12))
 	llave = Node3D.new()
 	hacer_llave(llave)
+	casa.brillito(llave, Vector3(0, 0.012, 0.030), 0.55)
 	n.add_child(llave)
 	llave.position = Vector3(4.00, 0.744, -7.772)
 	llave.rotation = Vector3(-0.35, PI / 2, 0)
@@ -222,6 +224,20 @@ func _bano(n: Node3D) -> void:
 		c.position = Vector3(4.62, 0.541, g[0])
 		sangre.add_child(c)
 	sangre.visible = false
+	senal = MeshInstance3D.new()
+	var qs := QuadMesh.new()
+	qs.size = Vector2(0.145, 0.145)
+	senal.mesh = qs
+	var ms := StandardMaterial3D.new()
+	ms.albedo_texture = load("res://arte/texturas/senal.png")
+	ms.albedo_color = Color(0.085, 0.004, 0.003)
+	ms.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ms.roughness = 0.25
+	senal.material_override = ms
+	senal.position = Vector3(4.05, 1.075, -7.846)
+	senal.rotation.z = 0.06
+	senal.visible = false
+	n.add_child(senal)
 	_chorro(n)
 	_vidrios(n)
 
@@ -331,7 +347,11 @@ func _oficina(n: Node3D) -> void:
 		var g := casa._aparte("Cajon%d" % i, Vector3.ZERO, 0.0, func() -> void:
 			casa.caja("madera", Vector3(0, 0, 0), Vector3(0.026, 0.205, 0.47))
 			casa.caja("madera", Vector3(0.012, 0, 0), Vector3(0.012, 0.15, 0.40))
-			casa.caja("laton", Vector3(0.034, 0, 0), Vector3(0.034, 0.022, 0.13))
+			for s: float in [-1.0, 1.0]:
+				casa.caja("jaladera", Vector3(0.020, 0.012, s * 0.088), Vector3(0.006, 0.050, 0.044))
+			casa.caja("jaladera", Vector3(0.058, 0.012, 0), Vector3(0.018, 0.022, 0.215))
+			for s: float in [-1.0, 1.0]:
+				casa.caja("jaladera", Vector3(0.038, 0.012, s * 0.088), Vector3(0.036, 0.018, 0.018))
 			casa.caja("tabla", Vector3(-0.29, -0.085, 0), Vector3(0.56, 0.012, 0.43))
 			for s: float in [-1.0, 1.0]:
 				casa.caja("tabla", Vector3(-0.29, -0.02, s * 0.215), Vector3(0.56, 0.13, 0.012))
@@ -384,13 +404,35 @@ func _oficina(n: Node3D) -> void:
 	# reloj parado a las 2:51
 	var r := Vector3(-5.77, 2.05, -12.1)
 	casa.cilindro(n, "madera", r, 0.21, 0.21, 0.04, Vector3(0, 0, PI / 2))
-	casa.cilindro(n, "papelito", r + Vector3(0.022, 0, 0), 0.18, 0.18, 0.006, Vector3(0, 0, PI / 2))
-	for m: Array in [[TAU * 51.0 / 60.0, 0.145, 0.010], [TAU * 2.85 / 12.0, 0.095, 0.016]]:
-		casa.caja("negro", Vector3(0, m[1] * 0.42, 0), Vector3(0.004, m[1], m[2]), Transform3D(Basis(Vector3.RIGHT, m[0]), r + Vector3(0.030, 0, 0)))
-	for h in 12:
-		casa.caja("negro", Vector3(0, 0.155, 0), Vector3(0.003, 0.025, 0.007), Transform3D(Basis(Vector3.RIGHT, h * TAU / 12.0), r + Vector3(0.027, 0, 0)))
+	_caratula(n, r + Vector3(0.0215, 0, 0), 0.188)
+	# el cuarto lo mira desde +X: para alla, las manecillas giran en negativo
+	for m: Array in [[TAU * 51.0 / 60.0, 0.118, 0.008, 0.026], [TAU * 2.85 / 12.0, 0.076, 0.014, 0.029]]:
+		casa.caja("negro", Vector3(0, m[1] * 0.5 - 0.012, 0), Vector3(0.003, m[1] + 0.024, m[2]), Transform3D(Basis(Vector3.RIGHT, -m[0]), r + Vector3(m[3], 0, 0)))
+	casa.cilindro(n, "laton", r + Vector3(0.031, 0, 0), 0.010, 0.010, 0.006, Vector3(0, 0, PI / 2))
 	casa._lamina("retrato1", Vector3(-3.0, 1.75, -10.095), PI, Vector2(0.54, 0.72)).reparent(n)
 	casa.caja("alfombra", Vector3(-3.6, 0.004, -11.9), Vector3(1.5, 0.010, 2.0))
+
+
+## La misma cara del reloj de pie, recortada en redondo. Mira hacia +X.
+func _caratula(n: Node3D, pos: Vector3, radio: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 40:
+		for a: float in [-1.0, i * TAU / 40.0, (i + 1) * TAU / 40.0]:
+			var q := Vector2.ZERO if a < 0.0 else Vector2(sin(a), cos(a))
+			st.set_normal(Vector3.RIGHT)
+			st.set_uv(Vector2(0.5 + q.x * 0.49, 0.5 - q.y * 0.49))
+			st.add_vertex(Vector3(0, q.y, -q.x) * radio)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://arte/texturas/caratula.png")
+	m.albedo_color = Color(0.62, 0.60, 0.56)
+	m.roughness = 0.9
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.position = pos
+	n.add_child(mi)
 
 
 ## De abajo hacia arriba. La lampara esta en el penultimo de arriba a abajo.
@@ -404,9 +446,9 @@ func _archivero(n: Node3D, a: Vector3) -> void:
 		var g := casa._aparte("Archivo%d" % i, Vector3.ZERO, 0.0, func() -> void:
 			casa.caja("fierro", Vector3.ZERO, Vector3(0.424, 0.288, 0.018))
 			casa.caja("fierro", Vector3(0, 0, 0.010), Vector3(0.376, 0.240, 0.006))
-			casa.caja("perilla", Vector3(0, 0.030, 0.030), Vector3(0.120, 0.016, 0.012))
+			casa.caja("perilla", Vector3(0, 0.024, 0.040), Vector3(0.190, 0.026, 0.014))
 			for s: float in [-1.0, 1.0]:
-				casa.caja("perilla", Vector3(s * 0.052, 0.030, 0.020), Vector3(0.012, 0.016, 0.024))
+				casa.caja("perilla", Vector3(s * 0.082, 0.024, 0.025), Vector3(0.016, 0.022, 0.034))
 				casa.caja("fierro", Vector3(s * 0.196, -0.045, -0.255), Vector3(0.008, 0.16, 0.49))
 			casa.caja("perilla", Vector3(0, 0.088, 0.014), Vector3(0.092, 0.050, 0.003))
 			casa.caja("papelito", Vector3(0, 0.088, 0.016), Vector3(0.078, 0.036, 0.002))
@@ -459,12 +501,16 @@ func hacer_llave(padre: Node3D) -> void:
 		padre.add_child(d)
 
 
-## Levanta la tapa del deposito y la deja atravesada.
-func quita_tapa() -> void:
+## La tapa del deposito: la acuesta sobre el asiento, o la regresa a su lugar. Tarda lo mismo que su sonido.
+const ACOSTADA := Vector3(4.03, 0.481, -7.40)
+
+func mueve_tapa(quitar: bool) -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE)
-	t.tween_property(tapa_tanque, "position", TAPA + Vector3(0, 0.07, 0), 0.45)
-	t.tween_property(tapa_tanque, "position", TAPA + Vector3(0.235, 0.030, 0.010), 0.55)
-	t.parallel().tween_property(tapa_tanque, "rotation", Vector3(0, 0.16, -0.10), 0.55)
+	var alto := Vector3(0, 0.09, 0)
+	t.tween_property(tapa_tanque, "position", (TAPA if quitar else ACOSTADA) + alto, 0.34)
+	t.tween_property(tapa_tanque, "position", (ACOSTADA if quitar else TAPA) + alto, 0.40)
+	t.parallel().tween_property(tapa_tanque, "rotation:y", 0.24 if quitar else 0.0, 0.40)
+	t.tween_property(tapa_tanque, "position", ACOSTADA if quitar else TAPA, 0.24).set_ease(Tween.EASE_IN)
 
 
 func mover_cajon(i: int) -> void:
@@ -514,6 +560,7 @@ func _vacio(n: Node3D) -> void:
 	h.rotation = Vector3(-PI / 2, 0.25, 0)
 	h.position = Vector3(0.02, 0.462, -0.03)
 	nota.add_child(h)
+	casa.brillitos[nota] = []
 	var b := StaticBody3D.new()
 	_choque_silla = CollisionShape3D.new()
 	var f := BoxShape3D.new()

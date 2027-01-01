@@ -28,6 +28,19 @@ def esculpe(nom,f,lo,hi,paso,ligero,uv=1.,cuida=False):  # cuida: aligera despac
         print(nom,len(t))
     salva(f'{R}/originales/modelos/{nom}.obj',v,t)
     k,agg=(paso,3) if cuida else (1.,7); v2,t2=fs.simplify((v*k).astype('float32'),t.astype('int32'),target_count=ligero,agg=agg); v2=v2/k; salva(f'{R}/modelos/{nom}.obj',v2,t2)
+def normales(ruta,filo=42.):  # rehace las normales con las caras; para piezas delgadas, donde las otras salen torcidas
+    L=open(ruta).read().split('\n'); v=np.array([l.split()[1:4] for l in L if l[:2]=='v '],float); u=[l for l in L if l[:3]=='vt ']
+    t=np.array([[q.split('/')[0] for q in l.split()[1:4]] for l in L if l[:2]=='f '],int)-1
+    c=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]); un=c/(np.linalg.norm(c,axis=1,keepdims=True)+1e-15); de=[[] for _ in v]
+    for i,a in enumerate(t):
+        for k in a: de[k].append(i)
+    co=np.cos(np.radians(filo)); N=[]; F=[]
+    for i,a in enumerate(t):
+        f=[]
+        for k in a:
+            j=[q for q in de[k] if un[q]@un[i]>co] or [i]; m=c[j].sum(0); N.append(m/(np.linalg.norm(m)+1e-15)); f.append('%d/%d/%d'%(k+1,k+1,len(N)))
+        F.append('f '+' '.join(f))
+    open(ruta,'w').write('\n'.join(['v %.5f %.5f %.5f'%tuple(a) for a in v]+u+['vn %.3f %.3f %.3f'%tuple(a) for a in N]+F)+'\n')
 def oso(p):
     d=smin(eli(p,(0,.10,0),(.075,.095,.065)),eli(p,(0,.235,.005),(.068,.060,.060)),.02)
     d=smin(d,eli(p,(0,.220,.058),(.030,.024,.024)),.012)

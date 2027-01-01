@@ -12,6 +12,7 @@ signal reiniciar
 signal consejos
 
 const R_PALANCA := 78.0
+var apuro := false   # con prisa el dedo resbala: los toques cuentan aunque se mueva
 const NADIE := -2147483648  # ningun dedo (el iPhone usa numeros raros)
 
 var visibles := false
@@ -144,7 +145,7 @@ func _input(e: InputEvent) -> void:
 			if _bajo.has(e.index):
 				var b: Array = _bajo[e.index]
 				_bajo.erase(e.index)
-				if visibles and not pausado and not nota and e.position.distance_to(b[0]) < 24 and Time.get_ticks_msec() - b[1] < 380:
+				if visibles and not pausado and not nota and e.position.distance_to(b[0]) < (46 if apuro else 32) and Time.get_ticks_msec() - b[1] < (650 if apuro else 500):
 					toco.emit(e.position)
 			if e.index == _dedo_mov:
 				_dedo_mov = NADIE

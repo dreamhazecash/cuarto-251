@@ -15,6 +15,7 @@ var cuadro_que_falta: Node3D
 var radio: Node3D
 var antena: Node3D
 var antena_puesta: Node3D
+var brillitos := {}          # lo que solo se ve con la lampara: [[malla del brillito, su tamano], ...]
 var tocon: MeshInstance3D
 var foco_radio: OmniLight3D
 var sombra: Node3D
@@ -110,6 +111,7 @@ func _materiales() -> void:
 	_mat("tela", 0.4)
 	_mat("alfombra", 1.1)
 	_liso("laton", Color(0.55, 0.41, 0.20), 0.36, 0.35)
+	_liso("jaladera", Color(0.26, 0.175, 0.075), 0.5, 0.4)
 	_liso("perilla", Color(0.150, 0.112, 0.062), 0.46, 0.30)
 	_liso("fierro", Color(0.07, 0.065, 0.06), 0.5, 0.6)
 	_liso("negro", Color(0.012, 0.011, 0.01), 0.9)
@@ -657,13 +659,34 @@ func _cuarto_248() -> void:
 	for s: float in [-0.3, 0.3]:
 		caja("fierro", Vector3(2.2 + s, 0.25, -5.2), Vector3(0.05, 0.51, 0.565))
 	choque(Vector3(2.2, 0.4, -5.2), Vector3(1.0, 0.8, 0.55))
-	# antena sobre la cama
+	# antena tirada en la esquina de atras de la cama. Brilla cuando le pasa la luz
 	antena = Node3D.new()
 	antena.name = "Antena"
 	add_child(antena)
 	varilla(antena)
-	antena.position = Vector3(3.78, 0.715, z + 0.12)
-	antena.rotation = Vector3(0, 0.7, 0)
+	antena.position = Vector3(5.06, 0.010, -5.02)
+	antena.rotation = Vector3(0, 1.22, 0)
+	brillito(antena, Vector3(0, 0.03, -0.10))
+	brillitos[oso] = []   # no es de metal: a oscuras no se ve, pero no brilla
+
+
+## El brillito de lo que es de metal, cuando le pasa la luz.
+func brillito(de: Node3D, pos: Vector3, tam := 1.0) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(0.34, 0.34)
+	var d := MeshInstance3D.new()
+	d.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/destello.gdshader")
+	d.material_override = m
+	d.position = pos
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.extra_cull_margin = 0.5
+	d.visible = false
+	de.add_child(d)
+	if not brillitos.has(de):
+		brillitos[de] = []
+	brillitos[de].append([d, tam])
 
 
 ## Antena telescopica acostada sobre el eje Z.
@@ -776,6 +799,7 @@ func _cuarto_249() -> void:
 	mt.shader = load("res://scripts/tele.gdshader")
 	if ResourceLoader.exists("res://arte/texturas/cinta.png"):
 		mt.set_shader_parameter("cinta", load("res://arte/texturas/cinta.png"))
+	mt.set_shader_parameter("senal", load("res://arte/texturas/senal.png"))
 	tele_imagen.material_override = mt
 	tele_imagen.position = Vector3(-0.07, 0.71, 0.2335)
 	tele_imagen.visible = false
@@ -805,7 +829,10 @@ func _cuarto_250() -> void:
 			caja("madera", Vector3(0, 1.09, s * 0.325), Vector3(0.035, 1.97, 0.645))
 			for y: float in [0.60, 1.58]:
 				caja("madera", Vector3(0, y, s * 0.325), Vector3(0.05, 0.82, 0.47))
-			caja("laton", Vector3(-0.035, 1.05, s * 0.60), Vector3(0.05, 0.10, 0.025))
+			caja("jaladera", Vector3(-0.021, 1.08, s * 0.575), Vector3(0.008, 0.36, 0.060))
+			caja("jaladera", Vector3(-0.072, 1.08, s * 0.575), Vector3(0.022, 0.26, 0.026))
+			for y: float in [0.97, 1.19]:
+				caja("jaladera", Vector3(-0.045, y, s * 0.575), Vector3(0.050, 0.026, 0.024))
 	hoja_izq = _aparte("HojaIzq", c + Vector3(-0.385, 0, -0.66), 0.0, hoja.call(1.0))
 	hoja_der = _aparte("HojaDer", c + Vector3(-0.385, 0, 0.66), 0.0, hoja.call(-1.0))
 	hoja_izq.rotation.y = deg_to_rad(-62)
