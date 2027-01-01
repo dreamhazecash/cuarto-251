@@ -19,6 +19,7 @@ var _t_asco := 0.0
 var _jalones_246 := 0
 var _sin_tapa := false
 var _tapa_mueve := false
+var _taza_mueve := false
 
 
 ## La puerta se mueve tantito, pero no abre.
@@ -49,23 +50,18 @@ func tocables() -> Array:
 			l.append(["cajon %d" % i, c.cajones[i].to_global(Vector3(0.05, 0.01, 0)), 0.20, 2.2])
 		for i in 4:
 			l.append(["archivo %d" % i, c.archivos[i].to_global(Vector3(0, 0.02, 0.04)), 0.20, 2.2])
-	# la llave esta en el deposito. Si toca la taza, en cualquier parte, quita la tapa; si la toca otra vez, la pone
-	if c.bano.visible and not _tapa_mueve:
-		if _sin_tapa and c.llave.visible and con_luz:
-			l.append(["llave", c.llave.global_position, 0.11, 1.8])
-		else:
-			l.append(["tapa", Cuartos.TAPA + Vector3(0, 0.03, 0.05), 0.20, 1.8])
-		l.append(["tapa", Cuartos.TAPA + Vector3(0, -0.14, 0.10), 0.20, 1.8])
-		l.append(["tapa", Cuartos.TAPA + Vector3(0, -0.33, 0.36), 0.22, 1.8])
-		l.append(["tapa", Cuartos.TAPA + Vector3(0, -0.56, 0.42), 0.18, 1.8])
+	if c.bano.visible:
+		_taza(l, con_luz)
+		l.append(["lavabo", Bano.LLAVE_LAVABO, 0.20, 1.8])
+		l.append(["lavabo", Bano.LLAVE_LAVABO - Vector3(0, 0.14, -0.12), 0.18, 1.8])
+		if juego.bano._cortina != 1:
+			l.append(["agua", Bano.LLAVE_TINA, 0.20, 2.0])
 	if juego.etapa == "buscar_linterna" and c.oficina.visible and c.archivo_abierto[1]:
 		l.append(["linterna", c.linterna.global_position, 0.14, 2.1])
 	if casa.antena.visible and con_luz:
 		l.append(["antena", casa.antena.to_global(Vector3(0, 0, -0.15)), 0.24, 2.4])
 	if not juego.radio_listo and not juego.evento:
 		l.append(["radio", casa.radio.global_position + Vector3(0, 0.16, 0), 0.22, 1.9])
-	if c.chorro.visible:
-		l.append(["agua", Vector3(4.96, 0.98, -7.78), 0.20, 2.0])
 	if c.nota.visible and con_luz:
 		l.append(["nota", c.nota.get_child(0).global_position, 0.17, 1.8])
 	# el oso siempre esta ahi, pero no lo deja agarrar hasta que lee el acertijo
@@ -76,6 +72,26 @@ func tocables() -> Array:
 			for x: float in [-0.66, -0.22, 0.22, 0.66]:
 				l.append(["escalon %d" % i, Vector3(x, i * 0.24 + 0.17, -12.80 - i * 0.3), 0.17, 2.5])
 	return l
+
+
+## La taza del bano: el deposito, la tapa y el asiento, cada uno por su lado. La llave esta en el deposito.
+func _taza(l: Array, con_luz: bool) -> void:
+	var c := casa.cuartos
+	var t := Cuartos.BISAGRA
+	if _tapa_mueve or _taza_mueve:
+		return
+	if _sin_tapa and c.llave.visible and con_luz:
+		l.append(["llave", c.llave.global_position, 0.11, 1.8])
+	else:
+		l.append(["tapa", Cuartos.TAPA + Vector3(0, 0.03, 0.05), 0.20, 1.8])
+	if not c.tapa_arriba:
+		l.append(["tapa", Cuartos.TAPA + Vector3(0, -0.14, 0.10), 0.20, 1.8])
+	# con la del deposito encima no se levanta nada: primero la regresa
+	var abajo := "tapa" if _sin_tapa else ("asiento" if c.tapa_arriba else "tapa_taza")
+	l.append([abajo, t + Vector3(0, 0.02, 0.21), 0.21, 1.8])
+	l.append([abajo, t + Vector3(0, -0.19, 0.30), 0.18, 1.8])
+	if c.tapa_arriba and not _sin_tapa:
+		l.append(["asiento" if c.asiento_arriba else "tapa_taza", t + Vector3(0, 0.25, 0.02), 0.18, 1.8])
 
 
 ## Los muebles donde cabe. Cuenta tocarlos de cualquier parte, y si hay que correr, desde mas lejos.
@@ -134,7 +150,7 @@ func _toco(donde: Vector2) -> void:
 			f = _bajo_la_cama(donde)
 		elif t[0] in ["llave", "antena", "nota", "linterna"]:
 			f *= 0.65  # lo de adentro gana sobre el cajon
-		elif t[0] == "escalon 3":
+		elif t[0] == "escalon %d" % Escalera.LA_V:
 			f *= 0.72  # la V: por si el dedo cae en la orilla
 		if f >= mejor:
 			continue
@@ -200,6 +216,8 @@ func usar(que: String, punto: Vector3) -> void:
 				_agarrar(que)
 			"tapa":
 				_mueve_tapa()
+			"tapa_taza", "asiento":
+				_mueve_taza(que)
 			"llave":
 				_guarda_llave()
 			"radio":
@@ -208,7 +226,9 @@ func usar(que: String, punto: Vector3) -> void:
 				else:
 					juego.sala._tocar_radio()
 			"agua":
-				juego.bano._cerrar_agua()
+				juego.bano._llave_regadera()
+			"lavabo":
+				juego.bano._llave_lavabo()
 			"cortina":
 				juego.bano._abre_cortina()
 			"nota":
@@ -294,6 +314,19 @@ func _mueve_tapa() -> void:
 	casa.cuartos.mueve_tapa(_sin_tapa)
 	await juego.esperar(1.0)
 	_tapa_mueve = false
+
+
+## Levanta o baja nada mas esa pieza.
+func _mueve_taza(cual: String) -> void:
+	var c := casa.cuartos
+	_taza_mueve = true
+	juego._ruido_en = juego._t_libre
+	var s := c.mueve_taza(cual)
+	var arriba := c.tapa_arriba if cual == "tapa_taza" else c.asiento_arriba
+	await juego.esperar(s - 0.02)
+	juego.tocar("taza_sube" if arriba else "taza_baja", -6 if arriba else -1, Cuartos.BISAGRA, 3.0, 1.0 if cual == "tapa_taza" else 0.88)
+	await juego.esperar(0.16)
+	_taza_mueve = false
 
 
 ## La llave no se carga: va a la bolsa del pantalon.

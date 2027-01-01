@@ -239,6 +239,11 @@ func _a_oscuras(dt: float) -> void:
 ## La llave, la antena y la hoja nada mas se ven con la lampara. Lo de metal, ademas, brilla al pasarle la luz.
 func _brillos() -> void:
 	var luz := jugador.luz.visible
+	var cu := casa.cuartos
+	if cu.chorro.visible or cu.chorrito.visible:
+		# el agua se ve si la alumbra; si no, apenas
+		var da := (Vector3(4.96, 1.0, -7.3) if cu.chorro.visible else Cuartos.PICO) - jugador.camara.global_position
+		cu.luz_agua(0.14 + 0.86 * clampf(jugador.luz.light_energy / 7.0, 0.0, 1.0) * smoothstep(0.55, 0.88, da.normalized().dot(-jugador.luz.global_basis.z)) if luz else 0.14)
 	var t := Time.get_ticks_msec() * 0.001
 	for n: Node3D in casa.brillitos:
 		if not n.is_visible_in_tree():

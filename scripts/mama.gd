@@ -5,6 +5,9 @@ extends Node3D
 signal pisa  # cada vez que un pie llega al suelo
 var material: ShaderMaterial
 var mano: Node3D           # su mano derecha
+var agarra: Manitas        # mientras trae a Luka de la mano
+var cuelga := Vector3.ZERO  # donde le queda la muneca si no trae a nadie
+var casa: Casa
 var _cuerpo: Node3D
 var _mano2: Node3D
 var _mats: Array[ShaderMaterial] = []
@@ -21,6 +24,7 @@ var _sube := 0.0  # la mano, para tocar la puerta
 var _pega := 0.0
 var _donde := Vector3(0.17, 1.40, -0.30)  # hasta donde levanta la mano
 var _gira := -PI / 2 + 0.30
+const ALTO := 1.60
 const HOMBRO := Vector3(0.143, 1.320, 0.005)
 const MUNECA := Vector3(-0.011, -0.045, -0.140)
 const MUSLO := 0.43
@@ -43,7 +47,9 @@ func _sombra(cuelga := 99.0, largo := 0.4, aire := 0.0) -> ShaderMaterial:
 	return m
 
 
-func armar(casa: Casa) -> void:
+func armar(c: Casa) -> void:
+	casa = c
+	scale = Vector3.ONE * ALTO / 1.685  # 1.60 con todo y pelo
 	material = _sombra()
 	_cuerpo = Node3D.new()
 	add_child(_cuerpo)
@@ -106,10 +112,10 @@ func _une(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	m.transform = Transform3D(Basis(x, y, x.cross(y).normalized()), (a + b) * 0.5)
 
 
-func _brazo(i: int, h: Vector3, m: Vector3, lado: float) -> void:
+func _brazo(i: int, h: Vector3, m: Vector3, lado: float, abre := 0.12) -> void:
 	var codo := (h + m) * 0.5
 	var falta := sqrt(maxf(0.0, 0.262 * 0.262 - pow(h.distance_to(m) * 0.5, 2.0)))
-	codo += Vector3(0.35 * lado, -0.55, 0.75).normalized() * falta
+	codo += Vector3(abre * lado, -0.55, 0.75).normalized() * falta
 	_une(_mangas[i * 2], h, codo)
 	_une(_mangas[i * 2 + 1], codo, m)
 	_codos[i * 2].position = codo
@@ -146,13 +152,25 @@ func _process(dt: float) -> void:
 		_mats[i].set_shader_parameter("jala", _jala)
 	# las manos cuelgan a los lados
 	var t := Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 - sin(_fase) * 0.35 * k, 0, 0)), Vector3(0.205, 0.655, -0.02 - sin(_fase) * 0.17 * k))
+	var cae := _cuerpo.position.y * 0.9  # al pisar baja todo el cuerpo, tambien las manos
+	t.origin.y += cae
 	if _sube > 0.0:
 		t.origin = t.origin.lerp(_donde + Vector3(0, 0, -0.07 * _pega), _sube)
 		t.basis = Basis.from_euler(Vector3(lerpf(PI / 2 + 0.12, _gira, _sube), 0, 0))
 	mano.transform = t
-	_mano2.transform = Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 + sin(_fase) * 0.35 * k, 0, 0)), Vector3(-0.205, 0.655, -0.02 + sin(_fase) * 0.17 * k))
-	_brazo(0, _cuerpo.transform * HOMBRO, t * MUNECA, 1.0)
+	var j := k * (1.0 if agarra == null else 0.6)  # si lo lleva de la mano va despacito
+	_mano2.transform = Transform3D(Basis.from_euler(Vector3(PI / 2 + 0.12 + sin(_fase) * 0.35 * j, 0, 0)), Vector3(-0.205, 0.655 + cae, -0.02 + sin(_fase) * 0.17 * j))
+	cuelga = t * MUNECA
+	mano.visible = agarra == null
+	_brazo(0, _cuerpo.transform * HOMBRO, cuelga if agarra == null else to_local(agarra.muneca()), 1.0, lerpf(0.12, 0.35, _sube))
 	_brazo(1, _cuerpo.transform * (HOMBRO * Vector3(-1, 1, 1)), _mano2.transform * (MUNECA * Vector3(-1, 1, 1)), -1.0)
+	if agarra != null:
+		agarra.puno()
+
+
+## El codo derecho.
+func codo() -> Vector3:
+	return _codos[0].global_position
 
 
 ## Levanta la mano y toca.

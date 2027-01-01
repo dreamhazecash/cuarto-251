@@ -22,7 +22,7 @@ func _paso_mama() -> void:
 	if juego.mama == null or juego.mama.global_position.x < 30.0:
 		return
 	var p := juego.mama.global_position
-	var a := juego._sonido3("tierra%d" % randi_range(1, 6) if p.z > 2.0 else "paso_luka%d" % randi_range(1, 3), p, -1.0 if p.z > 2.0 else -7.0, 3.0)
+	var a := juego._sonido3("tierra%d" % randi_range(1, 6) if p.z > 2.0 else "paso_luka%d" % randi_range(1, 6), p, -10.0 if p.z > 2.0 else -17.0, 3.0)
 	a.pitch_scale = randf_range(0.86, 0.93)
 	a.finished.connect(a.queue_free)
 	a.play()
@@ -57,9 +57,14 @@ func _intro() -> void:
 	juego.mama = Mama.new()
 	add_child(juego.mama)
 	juego.mama.armar(casa)
-	juego.mama.position = _junto(-0.66, 1.55)
+	juego.mama.position = _junto(-0.62, 0.74)
 	juego.mama.pisa.connect(_paso_mama)
 	afuera.mama = juego.mama
+	afuera.jugador = jugador
+	# va de la mano de ella
+	var manitas := Manitas.new()
+	add_child(manitas)
+	manitas.armar(juego.mama, jugador)
 	afuera._tono(Exterior.CIELO)
 	# negro. Lo ultimo que le dijo, y luego nada
 	await juego.esperar(0.6)
@@ -70,10 +75,11 @@ func _intro() -> void:
 	juego.viento.play()
 	create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE).tween_property(juego.viento, "volume_db", -2.0, 4.5)
 	await juego.esperar(2.2)
-	# el camina atras de ella hacia la casa
+	# lo primero que ve es su mano. Luego levanta la vista: ella lo lleva hacia la casa
 	controles.solo_mirar = true
-	jugador._libre.y = 0.12
+	jugador._libre = Vector2(0.20, -0.28)
 	juego.fundir(0.0, 3.0)
+	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(jugador, "_libre", Vector2(0.0, 0.035), 2.6).set_delay(3.0)
 	jugador.paso_guiado = 1.10
 	jugador.destino = Vector3(60.25, 0, 2.5)
 	var t0 := 0.0
@@ -82,16 +88,21 @@ func _intro() -> void:
 		await juego.cuadro()
 		t0 += get_process_delta_time()
 		var z := jugador.position.z
-		# al llegar se hace a un lado: que se vea la puerta
-		juego.mama.position = _junto(-0.66, 1.55)
-		if not hecho and t0 > 3.4:
+		juego.mama.position = _junto(-0.62, 0.74)
+		if not hecho and t0 > 6.4:
 			hecho = true
 			afuera.relampago()  # muy lejos, sin ruido
 		if z <= 2.55:
 			jugador.destino = Vector3(60.32, 0.45, 0.8)
 	jugador.destino = jugador.position
+	# le suelta la mano y se adelanta; se hace a un lado, que se vea la puerta
+	await juego.esperar(0.5)
+	manitas.soltar()
+	await juego.esperar(0.35)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2(0, 0.12), 1.2)
+	await juego.mama.ir(Vector3(59.64, 0.45, -1.28), 1.7)
+	await juego.esperar(0.3)
 	# ella toca. Nadie contesta
-	await juego.esperar(0.9)
 	create_tween().tween_property(juego.viento, "volume_db", -9.0, 2.5)
 	juego.mama.tocar_puerta()
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", 0.10, 2.0)
@@ -166,7 +177,7 @@ func _intro() -> void:
 	# entra a ver algo
 	await juego.esperar(3.0)
 	for i in 8:
-		get_tree().create_timer(i * 0.36, false).timeout.connect(juego.tocar.bind("paso_luka%d" % (1 + i % 3), -3 - i, Vector3(-0.4 - i * 0.6, 0.2, -2.0 - i * 0.3), 3.0))
+		get_tree().create_timer(i * 0.36, false).timeout.connect(juego.tocar.bind("paso_luka%d" % (1 + i % 6), -6 - i, Vector3(-0.4 - i * 0.6, 0.2, -2.0 - i * 0.3), 3.0))
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", 1.12, 1.8)
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2(0, 0.02), 2.4)
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 58.0, 2.6)

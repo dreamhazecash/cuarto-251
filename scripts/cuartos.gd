@@ -19,7 +19,11 @@ var espejo: Node3D
 var vidrios: Node3D
 var sangre: Node3D
 var senal: MeshInstance3D  # la misma que sale en la tele. Va en la puerta del bano, apenas marcada
-var chorro: Node3D
+var chorro: Node3D          # el agua de la regadera
+var chorrito: Node3D        # la del lavabo
+var llaves_tina: Array[Node3D] = []
+var llaves_lavabo: Array[Node3D] = []
+var _aguas: Array[ShaderMaterial] = []
 var cortina: Node3D
 var luz_ventana: OmniLight3D
 var ventana: Node3D          # la del 246
@@ -33,6 +37,12 @@ var _vaiven := 0.0
 const ESPEJO := Vector3(2.95, 1.50, -7.80)
 const SILLA := Vector3(-3.45, 0, -1.62)
 const TAPA := Vector3(4.02, 0.785, -7.732)
+const BISAGRA := Vector3(4.02, 0.430, -7.605)   # donde giran el asiento y la tapa de la taza
+const BOQUILLA := Vector3(4.96, 1.915, -7.560)  # la cara de la regadera, por donde sale el agua
+const RUMBO := Vector3(0, -0.934, 0.358)
+const PICO := Vector3(2.95, 1.012, -7.668)
+var asiento: Node3D
+var tapa_taza: Node3D
 var tapa_tanque: MeshInstance3D
 var archivos: Array[Node3D] = []
 var archivo_abierto: Array[bool] = []
@@ -129,19 +139,56 @@ func _bano(n: Node3D) -> void:
 	hueso.albedo_color = Color(0.30, 0.27, 0.20)
 	hueso.uv1_scale = Vector3.ONE * 1.7
 	hueso.roughness = 0.55
-	casa.modelo(n, "asiento", hueso).position = Vector3(4.02, 0, -7.50)
+	# el asiento y la tapa: cada uno sube y baja por su lado
+	asiento = Node3D.new()
+	tapa_taza = Node3D.new()
+	for b: Array in [[asiento, "asiento"], [tapa_taza, "tapa_taza"]]:
+		n.add_child(b[0])
+		b[0].position = BISAGRA
+		casa.modelo(b[0], b[1], hueso)
+	for x: float in [-0.075, 0.075]:
+		casa.cilindro(n, "cromo", BISAGRA + Vector3(x, -0.004, 0), 0.0105, 0.0105, 0.046, Vector3(0, 0, PI / 2))
+	# el agua de adentro, quieta y sucia
+	var hondo := CylinderMesh.new()
+	hondo.top_radius = 1.0
+	hondo.bottom_radius = 1.0
+	hondo.height = 0.002
+	hondo.radial_segments = 28
+	var aguita := MeshInstance3D.new()
+	aguita.mesh = hondo
+	aguita.scale = Vector3(0.100, 1.0, 0.139)
+	aguita.position = Vector3(4.02, 0.262, -7.395)
+	var mag := StandardMaterial3D.new()
+	mag.albedo_color = Color(0.075, 0.066, 0.038)
+	mag.roughness = 0.05
+	mag.metallic_specular = 0.7
+	aguita.material_override = mag
+	n.add_child(aguita)
 	casa.cilindro(n, "cromo", Vector3(4.02 - 0.225, 0.70, -7.50 - 0.175), 0.009, 0.009, 0.04, Vector3(0, 0, PI / 2))
 	casa.cilindro(n, "cromo", Vector3(4.02 - 0.243, 0.692, -7.50 - 0.140), 0.010, 0.007, 0.085, Vector3(PI / 2 + 0.18, 0, 0))
 	# llaves y regadera
-	for x: float in [-0.16, 0.16]:
-		casa.cilindro(n, "cromo", Vector3(2.95 + x, 0.97, -7.79), 0.028, 0.022, 0.06)
-	casa.cilindro(n, "cromo", Vector3(2.95, 1.00, -7.79), 0.014, 0.014, 0.10)
-	casa.cilindro(n, "cromo", Vector3(2.95, 1.045, -7.73), 0.012, 0.012, 0.13, Vector3(PI / 2, 0, 0))
 	for x: float in [-0.13, 0.13]:
-		casa.cilindro(n, "cromo", Vector3(4.96 + x, 0.98, -7.81), 0.034, 0.030, 0.07, Vector3(PI / 2, 0, 0))
-	casa.cilindro(n, "cromo", Vector3(4.96, 1.45, -7.83), 0.011, 0.011, 1.0)
-	casa.cilindro(n, "cromo", Vector3(4.96, 1.98, -7.73), 0.011, 0.011, 0.24, Vector3(1.25, 0, 0))
-	casa.cilindro(n, "cromo", Vector3(4.96, 1.95, -7.60), 0.062, 0.020, 0.07, Vector3(0.35, 0, 0))
+		llaves_lavabo.append(_perilla(n, Vector3(2.95 + x, 0.985, -7.775), false))
+		llaves_tina.append(_perilla(n, Vector3(4.96 + x, 0.98, -7.815), true))
+	casa.cilindro(n, "cromo", Vector3(2.95, 0.990, -7.785), 0.018, 0.013, 0.08)
+	casa.cilindro(n, "cromo", Vector3(2.95, 1.040, -7.733), 0.0115, 0.0125, 0.130, Vector3(PI / 2, 0, 0))
+	_bolita(n, "cromo", Vector3(2.95, 1.034, -7.785), 0.0145)
+	_bolita(n, "cromo", Vector3(2.95, 1.040, -7.668), 0.0125)
+	casa.cilindro(n, "cromo", PICO + Vector3(0, 0.013, 0), 0.0100, 0.0120, 0.028)
+	casa.cilindro(n, "negro", PICO, 0.0075, 0.0075, 0.002)
+	# la regadera: el tubo sube por el muro, se asoma y la boquilla ve para abajo
+	casa.cilindro(n, "cromo", Vector3(4.96, 1.50, -7.83), 0.011, 0.011, 1.02)
+	_bolita(n, "cromo", Vector3(4.96, 2.01, -7.83), 0.0135)
+	casa.cilindro(n, "cromo", Vector3(4.96, 2.005, -7.720), 0.0105, 0.0105, 0.225, Vector3(PI / 2 + 0.05, 0, 0))
+	var va := atan2(RUMBO.z, -RUMBO.y)
+	_bolita(n, "cromo", BOQUILLA - RUMBO * 0.090, 0.0150)
+	casa.cilindro(n, "cromo", BOQUILLA - RUMBO * 0.070, 0.0160, 0.0120, 0.034, Vector3(-va, 0, 0))
+	casa.cilindro(n, "cromo", BOQUILLA - RUMBO * 0.034, 0.0560, 0.0170, 0.046, Vector3(-va, 0, 0))
+	casa.cilindro(n, "cromo", BOQUILLA - RUMBO * 0.006, 0.0580, 0.0580, 0.012, Vector3(-va, 0, 0))
+	for i in 30:
+		var ag := i * 2.399963
+		var ra := sqrt((i + 0.5) / 30.0) * 0.049
+		casa.cilindro(n, "negro", BOQUILLA + Vector3(cos(ag) * ra, 0, 0) + Vector3(0, RUMBO.z, -RUMBO.y) * sin(ag) * ra, 0.0022, 0.0022, 0.002, Vector3(-va, 0, 0))
 	# cortina vieja, recogida de un lado
 	casa.cilindro(n, "cromo", Vector3(4.56, 2.05, -6.80), 0.012, 0.012, 2.1, Vector3(PI / 2, 0, 0))
 	var tela := StandardMaterial3D.new()
@@ -245,33 +292,120 @@ func _bano(n: Node3D) -> void:
 	_vidrios(n)
 
 
+## La regadera y la llave del lavabo. El agua sale de la boquilla y cae donde debe.
 func _chorro(n: Node3D) -> void:
+	chorro = Node3D.new()
+	n.add_child(chorro)
+	_agua_de(chorro, 210, {"boca": BOQUILLA, "rumbo": RUMBO, "ancho": 0.046, "abre": 0.42, "fuerza": 2.7, "suelo": 0.085, "grueso": 0.0021, "largo": 0.034})
+	_salpica(chorro, 46, Vector3(4.96, 0.09, -7.13), Vector2(0.13, 0.20), 1.25, 0.011)
+	_charco(chorro, Vector3(4.96, 0.092, -6.82), Vector2(0.54, 1.30), Vector3(0, 0, -0.31))
+	chorro.visible = false
+	chorrito = Node3D.new()
+	n.add_child(chorrito)
+	_agua_de(chorrito, 46, {"boca": PICO, "rumbo": Vector3(0, -0.985, 0.17).normalized(), "ancho": 0.0035, "abre": 0.03, "fuerza": 0.75, "suelo": 0.800, "grueso": 0.0034, "largo": 0.045})
+	_salpica(chorrito, 20, Vector3(2.95, 0.806, -7.640), Vector2(0.018, 0.018), 0.62, 0.006)
+	_charco(chorrito, Vector3(2.95, 0.800, -7.585), Vector2(0.235, 0.165), Vector3(0, 0, -0.055))
+	chorrito.visible = false
+
+
+func _agua_de(padre: Node3D, cuantas: int, v: Dictionary) -> void:
 	var q := QuadMesh.new()
-	q.size = Vector2(0.004, 0.16)
+	q.size = Vector2.ONE
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = q
-	mm.instance_count = 170
-	for i in mm.instance_count:
-		var a := randf() * TAU
-		var r := sqrt(randf()) * 0.17
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 0.9), Vector3(cos(a) * r, randf_range(0.3, 1.85), sin(a) * r)))
+	mm.instance_count = cuantas
+	for i in cuantas:
+		var a := i * 2.399963  # los agujeritos, en espiral
+		var r := sqrt(fposmod(i * 0.618034, 1.0))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cos(a) * r, sin(a) * r, randf())))
+	_agua(padre, mm, "chorro", v)
+
+
+func _salpica(padre: Node3D, cuantas: int, donde: Vector3, regado: Vector2, brinca: float, tam: float) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * tam
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = q
+	mm.instance_count = cuantas
+	for i in cuantas:
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf(), randf(), randf())))
+	_agua(padre, mm, "salpica", {"donde": donde, "regado": regado, "brinca": brinca})
+
+
+func _agua(padre: Node3D, mm: MultiMesh, cual: String, v: Dictionary) -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	var m := ShaderMaterial.new()
-	m.shader = load("res://scripts/lluvia.gdshader")
-	m.set_shader_parameter("alto", 1.55)
-	m.set_shader_parameter("base", 0.32)
-	m.set_shader_parameter("rapidez", 4.2)
-	m.set_shader_parameter("tono", Color(0.20, 0.22, 0.24))
+	m.shader = load("res://scripts/%s.gdshader" % cual)
+	for k: String in v:
+		m.set_shader_parameter(k, v[k])
 	mi.material_override = m
-	mi.custom_aabb = AABB(Vector3(-0.4, 0, -0.4), Vector3(0.8, 2.2, 0.8))
+	mi.custom_aabb = AABB(Vector3(2.5, 0, -8.0), Vector3(3.0, 2.2, 2.0))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	chorro = Node3D.new()
-	n.add_child(chorro)
-	chorro.position = Vector3(4.96, 0, -7.46)
-	chorro.add_child(mi)
-	chorro.visible = false
+	padre.add_child(mi)
+	_aguas.append(m)
+
+
+func _charco(padre: Node3D, pos: Vector3, medida: Vector2, pega: Vector3) -> void:
+	var p := PlaneMesh.new()
+	p.size = medida
+	var mi := MeshInstance3D.new()
+	mi.mesh = p
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/charco.gdshader")
+	m.set_shader_parameter("pega", pega)
+	m.set_shader_parameter("medida", medida)
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(mi)
+
+
+## Cuanto se ve el agua: a oscuras, casi nada.
+func luz_agua(f: float) -> void:
+	for m in _aguas:
+		m.set_shader_parameter("luz", f)
+
+
+func _bolita(n: Node3D, mat: String, pos: Vector3, r: float) -> void:
+	var b := SphereMesh.new()
+	b.radius = r
+	b.height = r * 2.0
+	b.radial_segments = 14
+	b.rings = 7
+	var m := MeshInstance3D.new()
+	m.mesh = b
+	m.material_override = casa.mats[mat]
+	m.position = pos
+	n.add_child(m)
+
+
+## Una llave de cruz. La perilla gira sobre su propio eje.
+func _perilla(n: Node3D, pos: Vector3, acostada: bool) -> Node3D:
+	var k := Node3D.new()
+	k.position = pos
+	if acostada:
+		k.rotation.x = PI / 2
+	n.add_child(k)
+	var g := Node3D.new()
+	k.add_child(g)
+	casa.cilindro(k, "cromo", Vector3(0, -0.022, 0), 0.030, 0.020, 0.022)
+	casa.cilindro(g, "cromo", Vector3(0, 0.006, 0), 0.013, 0.015, 0.040)
+	for a: float in [0.0, PI / 2]:
+		casa.cilindro(g, "cromo", Vector3(0, 0.020, 0), 0.0065, 0.0065, 0.074, Vector3(PI / 2, a, 0))
+		for s: float in [-1.0, 1.0]:
+			casa.cilindro(g, "cromo", Vector3(sin(a) * 0.037 * s, 0.020, cos(a) * 0.037 * s), 0.0095, 0.0095, 0.012, Vector3(PI / 2, a, 0))
+	casa.cilindro(g, "sabana", Vector3(0, 0.0275, 0), 0.0085, 0.0085, 0.004)
+	return g
+
+
+## Le da vuelta a las dos llaves: abre o cierra.
+func gira_llaves(cuales: Array[Node3D], abre: bool, s := 0.55) -> void:
+	for i in cuales.size():
+		var t := create_tween().set_trans(Tween.TRANS_SINE)
+		t.tween_property(cuales[i], "rotation:y", (2.4 if abre else 0.0) * (1.0 if i == 0 else -1.0), s)
 
 
 func _vidrios(n: Node3D) -> void:
@@ -506,14 +640,46 @@ func hacer_llave(padre: Node3D) -> void:
 
 ## La tapa del deposito: la acuesta sobre el asiento, o la regresa a su lugar. Tarda lo mismo que su sonido.
 const ACOSTADA := Vector3(4.03, 0.481, -7.40)
+var tapa_arriba := false
+var asiento_arriba := false
+
+
+## Donde queda acostada: sobre la tapa de la taza, sobre el asiento, o atravesada en la pura taza.
+func _acostada() -> Vector3:
+	return ACOSTADA - Vector3(0, 0.0 if not tapa_arriba else (0.037 if not asiento_arriba else 0.062), 0)
+
+
+## Sube o baja una sola pieza de la taza. El golpecito suena al llegar.
+func mueve_taza(cual: String) -> float:
+	var n := tapa_taza if cual == "tapa_taza" else asiento
+	var sube: bool
+	if cual == "tapa_taza":
+		tapa_arriba = not tapa_arriba
+		sube = tapa_arriba
+	else:
+		asiento_arriba = not asiento_arriba
+		sube = asiento_arriba
+	var s := 0.62 if sube else 0.50
+	var t := create_tween()
+	# parada queda recargada en el deposito; al caer rebota tantito
+	t.tween_property(n, "rotation:x", deg_to_rad(-90.0) if sube else 0.0, s).set_trans(Tween.TRANS_SINE if sube else Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT if sube else Tween.EASE_IN)
+	if sube:
+		t.tween_property(n, "rotation:x", deg_to_rad(-88.3), 0.06)
+		t.tween_property(n, "rotation:x", deg_to_rad(-90.0), 0.08)
+	else:
+		t.tween_property(n, "rotation:x", deg_to_rad(-2.6), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.tween_property(n, "rotation:x", 0.0, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	return s
+
 
 func mueve_tapa(quitar: bool) -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE)
-	var alto := Vector3(0, 0.09, 0)
-	t.tween_property(tapa_tanque, "position", (TAPA if quitar else ACOSTADA) + alto, 0.34)
-	t.tween_property(tapa_tanque, "position", (ACOSTADA if quitar else TAPA) + alto, 0.40)
+	var acuesta := _acostada()
+	var alto := Vector3(0, 0.09 if not tapa_arriba else 0.20, 0)  # que pase por encima de la que esta parada
+	t.tween_property(tapa_tanque, "position", (TAPA if quitar else acuesta) + alto, 0.34)
+	t.tween_property(tapa_tanque, "position", (acuesta if quitar else TAPA) + alto, 0.40)
 	t.parallel().tween_property(tapa_tanque, "rotation:y", 0.24 if quitar else 0.0, 0.40)
-	t.tween_property(tapa_tanque, "position", ACOSTADA if quitar else TAPA, 0.24).set_ease(Tween.EASE_IN)
+	t.tween_property(tapa_tanque, "position", acuesta if quitar else TAPA, 0.24).set_ease(Tween.EASE_IN)
 
 
 func mover_cajon(i: int) -> void:

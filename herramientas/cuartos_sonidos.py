@@ -10,7 +10,6 @@ def agua(n):
     x=fil(rn(n),'bandpass',[700,8500])*.35*(1+.2*cafe(n))+.25*fil(rn(n),'bandpass',[180,700])
     for q in rng.integers(0,int(n)-900,int(n/F*120)): m=rng.integers(120,500); x[q:q+m]+=np.sin(2*np.pi*rng.uniform(700,2600)*np.arange(m)/F)*np.exp(-np.arange(m)/(m*.2))*rng.uniform(.1,.35)
     return x
-guarda('regadera',bucle(sala(agua(6*F),.9,4500,.3)[:int(6*F)]),.55)
 n=int(1.6*F); z=np.arange(n)/F; y=np.sin(2*np.pi*np.cumsum(np.interp(z,[0,.3,.9,1.6],[70,120,95,60]))/F)*np.interp(z,[0,.1,.9,1.4],[0,.6,.5,0])*(1+.6*np.sign(np.sin(2*np.pi*17*z)))+.3*fil(rn(n),'bandpass',[300,1500])*np.interp(z,[0,.9,1.5,1.6],[0,.2,1,.6]); guarda('tuberia',sala(y,1.,1800,.35),.6)
 y=np.zeros(int(3.2*F)); pon(y,golpe_madera(120,26,.5)*.8,0); pon(y,fil(rn(.5*F),'highpass',2500)*env(.5*F,.0005,.07)*1.3,.03)
 for i in range(130):

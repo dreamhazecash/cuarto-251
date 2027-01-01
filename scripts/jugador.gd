@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Luka: camina y voltea. De el no se ve nada.
 
 const VEL := 1.75
-const OJOS := 1.08
+const OJOS := 1.05  # un nino de 6 o 7 anos mide 1.17
 
 var controles: Controles
 var casa: Casa
@@ -39,6 +39,7 @@ var tiene_linterna := true
 var _saca := 1.0
 var suelo := ""          # "tierra" en el camino de la entrada
 var _tierra: Array[AudioStreamPlayer] = []
+var _cual := 0           # que paso sono: no se repite el mismo
 var _negrura := 0.0     # escondido y sin lampara no se ilumina nada
 var _libre := Vector2.ZERO
 
@@ -77,16 +78,16 @@ func _ready() -> void:
 	relleno.light_specular = 0.0
 	camara.add_child(relleno)
 	relleno.position = Vector3(0, 0.12, 0.05)
-	for i in 3:
+	for i in 6:
 		var a := AudioStreamPlayer.new()
 		a.stream = load("res://arte/sonidos/paso_luka%d.ogg" % (i + 1))
-		a.volume_db = -15
+		a.volume_db = -25
 		add_child(a)
 		_pasos.append(a)
 	for i in 6:
 		var a := AudioStreamPlayer.new()
 		a.stream = load("res://arte/sonidos/tierra%d.ogg" % (i + 1))
-		a.volume_db = -8
+		a.volume_db = -17
 		add_child(a)
 		_tierra.append(a)
 
@@ -154,7 +155,9 @@ func _physics_process(dt: float) -> void:
 			a.pitch_scale = randf_range(1.14, 1.26)  # pies mas chicos
 			a.play()
 		else:
-			_pasos[randi() % 3].play()
+			_cual = (_cual + randi_range(1, 5)) % 6
+			_pasos[_cual].pitch_scale = randf_range(0.94, 1.06)
+			_pasos[_cual].play()
 
 
 func _process(dt: float) -> void:

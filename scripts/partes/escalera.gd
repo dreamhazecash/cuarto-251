@@ -2,7 +2,7 @@ class_name Escalera
 extends Parte
 ## El oso en su escalon y el techo que se abre.
 
-const LA_V := 3  # el escalon donde va, contando desde cero
+const LA_V := 0  # el escalon donde va, contando desde cero
 
 var _t_llama := 0.0
 
@@ -49,7 +49,7 @@ func _rueda_oso(i: int) -> void:
 		t.tween_property(o, "position:z", -12.92 - (j - 1) * 0.3 + (0.12 if j == 0 else 0.0), 0.21)
 		t.parallel().tween_property(o, "position:y", j * 0.24 + 0.10, 0.21).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		t.parallel().tween_property(o, "rotation:x", giro, 0.21)
-		t.tween_callback(func() -> void: juego.tocar("paso_luka%d" % (1 + j % 3), -4, o.global_position, 2.5, 0.72))
+		t.tween_callback(func() -> void: juego.tocar("paso_luka%d" % (1 + j % 6), -8, o.global_position, 2.5, 0.72))
 	t.tween_property(o, "rotation", Vector3(-PI / 2, 0.7, 0), 0.16)
 	t.parallel().tween_property(o, "position", Vector3(0.14, 0.085, -12.42), 0.16)
 	await t.finished

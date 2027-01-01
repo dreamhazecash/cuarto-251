@@ -4,8 +4,17 @@ extends Parte
 
 const CORTINA := Vector3(4.56, 1.2, -6.8)
 const TINA := Vector3(4.96, 0.47, -6.8)
+const REGADERA := Vector3(4.96, 1.6, -7.5)
+const LLAVE_TINA := Vector3(4.96, 0.98, -7.78)
+const LLAVE_LAVABO := Vector3(2.95, 1.00, -7.74)
+const SE_CALLA := 20.0    # si la deja abierta y se va, a los cuantos segundos se cierra
 
 var _agua: AudioStreamPlayer3D
+var _agua_abre: AudioStreamPlayer3D
+var _agua_lavabo: AudioStreamPlayer3D
+var _lavabo_abre: AudioStreamPlayer3D
+var _gira := false       # las llaves se estan moviendo
+var _gira_lavabo := false
 var _cortina := 0        # 0 abierta, 1 cerrada, 2 ya paso
 var _vio_abierta := false
 var _vio_cerrada := false
@@ -181,27 +190,32 @@ func _azota_bano() -> void:
 		juego._miedo_meta = 0.12
 
 
-## Se abre sola. Sigue corriendo hasta que la vea; si se va sin verla, no cuenta.
+## Se abre sola: las llaves giran y nadie las toca. Corre hasta que el la cierre.
+## Si se va sin verla, no cuenta. Si ya la vio y se va lejos, al rato se calla.
 func _abrir_agua() -> void:
 	_bano = "abre"
 	juego.sustos._espera_sustos(20.0)
-	var p := Vector3(4.96, 1.6, -7.5)
-	juego.tocar("tuberia", 0, p)
-	await juego.esperar(1.3)
-	casa.cuartos.chorro.visible = true
-	juego._ruido_en = juego._t_libre
+	juego.tocar("tuberia", 0, REGADERA)
+	await juego.esperar(0.8)
+	if casa.cuartos.chorro.visible or _gira:
+		_bano = "agua"  # la acaba de abrir el; sera otro dia
+		return
+	_gira = true
+	casa.cuartos.gira_llaves(casa.cuartos.llaves_tina, true)
+	juego.tocar("regadera_llave", 0, LLAVE_TINA)  # chilla la llave
+	await juego.esperar(0.62)
+	_gira = false
+	_sale_agua()
 	juego._miedo_meta = 0.5
-	_agua = juego._sonido3("regadera", p, 0, 3.0)
-	_agua.stream.loop = true
-	_agua.play()
-	var corre := 0.0
 	var visto := 0.0
-	while casa.cuartos.chorro.visible and corre < (14.0 if visto > 0.5 else 45.0):
+	var lejos := 0.0
+	while casa.cuartos.chorro.visible:
 		await juego.cuadro()
-		corre += get_process_delta_time()
-		if juego._dentro == "247" and juego.peligro._luz_prendida() and jugador.ve(p - Vector3(0, 0.4, 0), 0.66):
-			visto += get_process_delta_time()
-		elif juego._dentro != "247" and corre > 3.0 and visto <= 0.5 and jugador.position.distance_to(Vector3(1.0, 0, -6.4)) > 3.0:
+		var dt := get_process_delta_time()
+		if juego._dentro == "247" and juego.peligro._luz_prendida() and jugador.ve(REGADERA - Vector3(0, 0.4, 0), 0.66):
+			visto += dt
+		lejos = lejos + dt if _se_fue_del_bano() else 0.0
+		if lejos > (SE_CALLA if visto > 0.5 else 1.0) or _se_acabo():
 			break
 	if visto > 0.5 or not casa.cuartos.chorro.visible:
 		_bano = "agua"
@@ -210,6 +224,116 @@ func _abrir_agua() -> void:
 	else:
 		_bano = "ya"
 	_cerrar_agua()
+
+
+func _se_fue_del_bano() -> bool:
+	return juego._dentro != "247" and jugador.position.distance_to(Vector3(1.0, 0, -6.4)) > 3.0
+
+
+## En el final no se oye nada de la casa.
+func _se_acabo() -> bool:
+	return juego.etapa in ["cierre", "fin", "recarga"]
+
+
+func _sale_agua() -> void:
+	casa.cuartos.chorro.visible = true
+	juego._ruido_en = juego._t_libre
+	# primero el golpe del chorro, y ya luego el agua corriendo
+	_agua_abre = _golpe_agua("regadera_abre", REGADERA, -1.0)
+	_agua = _suena_agua("regadera", REGADERA, -1.0, 1.3)
+
+
+func _golpe_agua(n: String, donde: Vector3, db: float) -> AudioStreamPlayer3D:
+	var a := juego._sonido3(n, donde, db)
+	a.finished.connect(a.queue_free)
+	a.play()
+	return a
+
+
+## El agua no empieza ni se acaba de golpe.
+func _suena_agua(n: String, donde: Vector3, db: float, entra := 0.0) -> AudioStreamPlayer3D:
+	var a := juego._sonido3(n, donde, -60.0, 3.0)
+	a.stream.loop = true
+	a.play(randf() * 3.0)
+	a.create_tween().tween_method(func(k: float) -> void: a.volume_db = db + linear_to_db(maxf(0.001, sin(k * PI / 2))), 0.0, 1.0, 0.25 + entra).set_delay(entra)
+	return a
+
+
+func _calla_agua(a: AudioStreamPlayer3D) -> void:
+	var t := a.create_tween()
+	t.tween_property(a, "volume_db", -40.0, 0.45).set_ease(Tween.EASE_IN)
+	t.tween_callback(a.queue_free)
+
+
+func _cerrar_agua() -> void:
+	if not casa.cuartos.chorro.visible:
+		return
+	casa.cuartos.chorro.visible = false
+	casa.cuartos.gira_llaves(casa.cuartos.llaves_tina, false, 0.4)
+	if not _se_acabo():
+		juego.tocar("llave_agua", -4, LLAVE_TINA)
+		juego.tocar("regadera_cierra", -1, REGADERA)  # escurre
+	_calla_agua(_agua)
+	if is_instance_valid(_agua_abre):
+		_calla_agua(_agua_abre)
+	if not juego.evento:
+		juego._miedo_meta = 0.2
+
+
+## Luka abre o cierra la regadera.
+func _llave_regadera() -> void:
+	if _gira:
+		return
+	if casa.cuartos.chorro.visible:
+		_cerrar_agua()
+		return
+	_gira = true
+	casa.cuartos.gira_llaves(casa.cuartos.llaves_tina, true)
+	juego.tocar("regadera_llave", 0, LLAVE_TINA)
+	await juego.esperar(0.62)
+	_gira = false
+	_sale_agua()
+	var lejos := 0.0
+	while casa.cuartos.chorro.visible and lejos < SE_CALLA and not _se_acabo():
+		await juego.cuadro()
+		lejos = lejos + get_process_delta_time() if _se_fue_del_bano() else 0.0
+	_cerrar_agua()
+
+
+## Y la del lavabo.
+func _llave_lavabo() -> void:
+	var c := casa.cuartos
+	if _gira_lavabo:
+		return
+	_gira_lavabo = true
+	juego.tocar("llave_agua", -6, LLAVE_LAVABO, 3.0, 1.12)
+	if c.chorrito.visible:
+		_cerrar_lavabo()
+		await juego.esperar(0.4)
+		_gira_lavabo = false
+		return
+	c.gira_llaves(c.llaves_lavabo, true, 0.45)
+	await juego.esperar(0.4)
+	_gira_lavabo = false
+	c.chorrito.visible = true
+	_lavabo_abre = _golpe_agua("lavabo_abre", LLAVE_LAVABO, -7.0)
+	_agua_lavabo = _suena_agua("lavabo", LLAVE_LAVABO, -7.0, 0.4)
+	var lejos := 0.0
+	while c.chorrito.visible and lejos < SE_CALLA and not _se_acabo():
+		await juego.cuadro()
+		lejos = lejos + get_process_delta_time() if _se_fue_del_bano() else 0.0
+	if c.chorrito.visible:
+		_cerrar_lavabo()
+
+
+func _cerrar_lavabo() -> void:
+	casa.cuartos.gira_llaves(casa.cuartos.llaves_lavabo, false, 0.4)
+	casa.cuartos.chorrito.visible = false
+	if not _se_acabo():
+		juego.tocar("lavabo_cierra", -7, LLAVE_LAVABO)
+	_calla_agua(_agua_lavabo)
+	if is_instance_valid(_lavabo_abre):
+		_calla_agua(_lavabo_abre)
 
 
 ## Se cae hasta que este viendo hacia el espejo. Si no voltea, truena tantito.
@@ -224,16 +348,6 @@ func _espera_espejo(dt: float) -> void:
 	if _t_bano > 6.0 and juego._t_libre - juego._ruido_en > 6.0:
 		juego._ruido_en = juego._t_libre
 		juego.tocar("cerrada1", -9, e, 2.5, 1.5)
-
-
-func _cerrar_agua() -> void:
-	if not casa.cuartos.chorro.visible:
-		return
-	casa.cuartos.chorro.visible = false
-	juego.tocar("metal", -10, Vector3(4.96, 1.0, -7.8))
-	_agua.queue_free()
-	if not juego.evento:
-		juego._miedo_meta = 0.2
 
 
 func _espejo() -> void:

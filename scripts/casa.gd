@@ -372,8 +372,8 @@ func _escalera() -> void:
 	choque(Vector3(0, 1.5, -13.2), Vector3(2.0, 3.0, 0.9))
 	# tres numeros a mano, apenas se ven; los de arriba van pegados a la orilla, porque desde abajo
 	# el escalon de adelante tapa lo demas: de arriba para abajo, I en el
-	# penultimo y II en el quinto. La V, donde va el oso, en el cuarto de abajo para arriba
-	for m: Array in [[3, "V", -0.69, -0.09, 0.0011, 0.50, 0, 0.105], [7, "II", 0.66, 0.04, 0.0016, 0.72, 6, 0.150], [10, "I", -0.55, 0.05, 0.0016, 0.92, 9, 0.172]]:
+	# penultimo y II en el quinto. La V, donde va el oso, hasta abajo: en el primero
+	for m: Array in [[0, "V", -0.37, -0.09, 0.0013, 0.85, 7, 0.100], [7, "II", 0.66, 0.04, 0.0016, 0.72, 6, 0.150], [10, "I", -0.55, 0.05, 0.0016, 0.92, 9, 0.172]]:
 		var l := Label3D.new()
 		l.text = m[1]
 		l.font = load("res://arte/fuentes/%s.ttf" % ("PatrickHand-Regular" if m[1] == "V" else "ReenieBeanie"))

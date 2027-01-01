@@ -2,6 +2,8 @@ class_name Sala
 extends Parte
 ## El 249: el radio, la tele y la senal.
 
+const SIGNO := 1.0  # segundos que se ve el signo en la tele
+
 var _tocando := false
 var _t_aguja: Tween
 var _tele := 0  # 0 falta, 1 pura estatica, 2 ya la vio
@@ -101,22 +103,24 @@ func _cinta(m: ShaderMaterial) -> bool:
 		if no > 1.0:
 			_acerca(68.0, 0.4)
 			return false
-	# antes de apagarse le ensena el signo. Hasta que lo ve completo aparece la llave
+	# antes de apagarse le ensena el signo un segundo, y ya. Si no lo vio, se repite; hasta que lo ve aparece la llave
 	if not _senal:
 		_s_tele.volume_db = -16.0
 		t = 0.0
-		while t < 2.4:
+		var visto := 0.0
+		while t < 0.4 + SIGNO:
 			await juego.cuadro()
 			var dt := get_process_delta_time()
 			t += dt
 			casa.foco_tele.light_energy = randf_range(0.55, 0.95)
-			m.set_shader_parameter("marca", smoothstep(0.0, 0.25, t) * (1.0 if randf() > 0.06 else 0.35))
-			m.set_shader_parameter("nieve", lerpf(0.5, 0.10, smoothstep(0.0, 0.5, t)))
-			no = 0.0 if _ve_tele(true) else no + dt
-			if no > 1.0:
-				m.set_shader_parameter("marca", 0.0)
-				_acerca(68.0, 0.4)
-				return false
+			m.set_shader_parameter("marca", 1.0 if t > 0.4 else 0.0)
+			m.set_shader_parameter("nieve", lerpf(0.6, 0.10, smoothstep(0.0, 0.4, t)))
+			if t > 0.4 and _ve_tele(true):
+				visto += dt
+		if visto < SIGNO * 0.7:
+			m.set_shader_parameter("marca", 0.0)
+			_acerca(68.0, 0.4)
+			return false
 		_pon_senal()
 	_s_tele.volume_db = -80.0
 	juego.tocar("clic", 2, casa.tele_imagen.global_position)

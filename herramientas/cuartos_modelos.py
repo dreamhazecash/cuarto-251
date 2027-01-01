@@ -16,12 +16,18 @@ def inodoro(p):
     d=np.maximum(d,-eli(p,(0,.42,.105),(.140,.225,.195)))
     t=rb(p,(0,.585,-.235),(.215,.180,.085),.035); t=np.maximum(t,-rb(p,(0,.66,-.235),(.192,.190,.063),.03)); return np.minimum(d,t)   # hueco: adentro cabe la llave
 def tapa_tanque(p): return rb(p,(0,0,0),(.235,.022,.102),.018)
+# el asiento y la tapa van aparte, cada uno con su bisagra en el cero: y=.430, z=-.105 de la taza
 def asiento(p):
-    aro=np.maximum(np.maximum(ovalo(p,.196,.262,.095),-ovalo(p,.118,.172,.105)),np.abs(p[...,1]-.409)-.011)
-    r=np.hypot(p[...,0]/.192,(p[...,2]-.097)/.254); tapa=np.maximum((r-1)*.192,np.abs(p[...,1]-(.433+.012*np.clip(1-r*r,0,1)))-.008)   # la tapa, cerrada
-    b=np.maximum(np.abs(p[...,1]-.425)-.014,np.maximum(np.abs(np.abs(p[...,0])-.075)-.022,np.abs(p[...,2]+.160)-.014)); return np.minimum(np.minimum(aro,tapa),b)-.004
+    q=p+np.array([0,.430,-.105]); aro=np.maximum(np.maximum(ovalo(q,.196,.262,.095),-ovalo(q,.118,.172,.110)),np.abs(q[...,1]-.409)-.011)
+    for x in(-.10,.10):
+        for z in(.02,.23): aro=np.minimum(aro,rb(q,(x*(1. if z<.1 else .93),.399,z),(.013,.006,.024),.005))       # los topes de hule de abajo
+    return np.maximum(aro-.004,-(q[...,2]+.120))
+def tapa_taza(p):
+    q=p+np.array([0,.430,-.105]); r=np.hypot(q[...,0]/.193,(q[...,2]-.097)/.255); a=np.clip(1-r*r,0,1)
+    return np.maximum(np.maximum((r-1)*.193,np.abs(q[...,1]-(.436+.013*a**.7))-.0065)-.0035,-(q[...,2]+.116))
 esculpe('tina',tina,(-.42,-.03,-.85),(.42,.58,.85),.0085,1800)
 esculpe('lavabo',lavabo,(-.32,-.02,-.26),(.32,.98,.26),.0075,1800)
 esculpe('inodoro',inodoro,(-.27,-.02,-.36),(.27,.86,.38),.0075,3600,cuida=True)
 esculpe('tapa_tanque',tapa_tanque,(-.25,-.04,-.12),(.25,.04,.12),.005,500,cuida=True)
-esculpe('asiento',asiento,(-.22,.37,-.20),(.22,.48,.38),.0025,2600,cuida=True); normales(f'{R}/modelos/asiento.obj')
+esculpe('asiento',asiento,(-.22,-.05,-.04),(.22,.02,.50),.0025,2600,cuida=True); normales(f'{R}/modelos/asiento.obj')
+esculpe('tapa_taza',tapa_taza,(-.22,-.02,-.04),(.22,.05,.50),.0025,2200,cuida=True); normales(f'{R}/modelos/tapa_taza.obj')

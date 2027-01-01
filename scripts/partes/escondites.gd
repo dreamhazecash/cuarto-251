@@ -33,10 +33,10 @@ func _esconderse(k: String) -> void:
 		await juego.esperar(0.35)
 	elif k == "tina":
 		if casa.cuartos.chorro.visible:
-			juego.bano._cerrar_agua()
+			juego.bano._cerrar_agua()  # si no, se empapa
 		juego.tocar("papel_suena", -10)
 	else:
-		juego.tocar("paso_luka2", -8)
+		juego.tocar("paso_luka2", -14)
 	if k == "escritorio" and jugador.position.x > e.dentro.x - 0.25:
 		await _rodea([Vector3(minf(jugador.position.x, -3.35), 0, -10.84), Vector3(-5.10, 0, -10.84), Vector3(-5.10, 0, -11.85)])
 	jugador.centro_escondite = jugador.rotation.y + angle_difference(jugador.rotation.y, e.mira)
@@ -75,7 +75,7 @@ func _rodea(ruta: Array[Vector3]) -> void:
 		var s := d.length() / 2.5
 		t.tween_property(j, "position", q, s)
 		t.tween_property(j, "rotation:y", j.rotation.y + angle_difference(j.rotation.y, atan2(-d.x, -d.z)), minf(s, 0.28))
-		juego.tocar("paso_luka%d" % randi_range(1, 3), -11)
+		juego.tocar("paso_luka%d" % randi_range(1, 6), -17)
 		await t.finished
 
 
