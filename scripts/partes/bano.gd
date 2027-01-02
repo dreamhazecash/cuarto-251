@@ -41,7 +41,7 @@ func _revisa_bano(dt: float) -> void:
 			_sangre_hoy = false
 			c.sangre.visible = false
 		return
-	if juego.sala._senal:
+	if juego.sala._senal and c.llave_en == "taza":
 		# lo de la llave va solo. Cuando ya la tiene y se va, el bano queda como si nada
 		if not c.llave.visible and not adentro and lejos > 3.2 and not juego.evento and not _ve_tina() and not jugador.ve(c.senal.global_position, 0.45):
 			juego.sala._senal = false

@@ -33,5 +33,3 @@ k=fil(lee_('puerta_cerrada'),'highpass',95); k=corta(k,1.18,1.34,.002,.06); k/=a
 y=np.zeros(int(1.25*F)); pon(y,k*.30,0); pon(y,corta(r,.45,1.55,.05,.35),.06); guarda('puerta_ropero',y,.60)
 # una cama vieja: dos tronidos cortitos
 y=np.zeros(int(1.3*F)); pon(y,corta(r,.98,1.30,.03,.12)*.9,.0); pon(y,corta(r,1.62,2.02,.04,.20)[::-1]*.6,.52); guarda('cama_truena',y,.55)
-# --- la silla se cae, rebota y se queda quieta
-s=lee_('silla_cae'); s=fil(corta(s,4.28,6.42,.01,.35),'highpass',45); s/=abs(s).max(); guarda('silla_cae',np.tanh(s*1.5),.95)

@@ -68,9 +68,8 @@ func _intro() -> void:
 	afuera._tono(Exterior.CIELO)
 	# negro. Lo ultimo que le dijo, y luego nada
 	await juego.esperar(0.6)
-	juego.tocar("te_amo", 1)
-	await juego.esperar(8.0)
-	await juego.esperar(1.3)
+	juego.tocar("no_me_sueltes", 1)
+	await juego.esperar(10.3)
 	juego.viento = juego._sonido("viento", -45, true)
 	juego.viento.play()
 	create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE).tween_property(juego.viento, "volume_db", -2.0, 4.5)
@@ -179,35 +178,34 @@ func _intro() -> void:
 	for i in 8:
 		get_tree().create_timer(i * 0.36, false).timeout.connect(juego.tocar.bind("paso_luka%d" % (1 + i % 6), -6 - i, Vector3(-0.4 - i * 0.6, 0.2, -2.0 - i * 0.3), 3.0))
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", 1.12, 1.8)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2(0, 0.02), 2.4)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 58.0, 2.6)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2(0, 0.045), 2.4)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 40.0, 3.6)
 	await juego.mama.ir(Vector3(-0.95, 0, -1.98), 0.75)
 	var frente := Cuartos.RELOJ + Vector3(0.68, 0, 0.0)
 	juego.mama.ver(frente, 0.35)
 	var va := juego.mama.create_tween()
 	va.tween_property(juego.mama, "global_position", frente, 2.3)
 	await va.finished
+	# se para frente al reloj y se le queda viendo
 	juego.mama.ver(Cuartos.RELOJ, 0.5)
-	# se para en seco, viendo el reloj. Y la puerta se empieza a cerrar sola
 	await juego.esperar(1.3)
+	# el va tras ella
+	jugador.paso_guiado = 1.9
+	jugador.destino = Vector3(-0.02, 0, -1.62)  # hasta aqui no le pega la puerta
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", PI / 2 - 0.10, 0.5)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 68.0, 0.32)
+	await juego.esperar(0.30)
+	# y la puerta se le cierra de golpe. Sin rechinar
 	juego.etapa = "corre"
 	controles.solo_mirar = false
-	var hoja := Vector3(-0.9, 1.2, -2.0)
-	juego.tocar("rechina_cierra_251", 4, hoja, 4.0)
-	var t := create_tween()
-	t.tween_property(casa.puerta_251, "rotation:y", deg_to_rad(-38), 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	t.tween_property(casa.puerta_251, "rotation:y", -PI / 2, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await juego.esperar(0.42)
-	# la ve cerrarse y corre
 	juego._miedo_meta = 0.7
+	var hoja := Vector3(-0.9, 1.2, -2.0)
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "_libre", Vector2.ZERO, 0.25)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador, "rumbo", PI / 2, 0.55)
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(jugador.camara, "fov", 68.0, 0.5)
-	jugador.paso_guiado = 2.3
-	jugador.destino = Vector3(-0.02, 0, -1.62)  # hasta aqui no le pega la puerta
+	var t := create_tween()
+	t.tween_property(casa.puerta_251, "rotation:y", -PI / 2, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await t.finished
 	# se azota en su cara
-	juego.tocar("azota_251", 6, hoja, 5.0)
+	juego.tocar("azota_251", 3, hoja, 5.0)
 	jugador.susto = 1.0
 	juego.mama.queue_free()
 	juego.mama = null
@@ -264,8 +262,16 @@ func _agarrar_linterna() -> void:
 	await juego.esperar(0.5)
 	jugador.tiene_linterna = true
 	controles.hay_linterna = true
+	jugador.linterna(true)
+	controles.linterna_on = true
 	juego.tocar("clic", -8)
 	await juego.esperar(0.8)
+	if juego.puede_cosas.has("lampara"):
+		# se la habian quitado: todo sigue como iba
+		juego.etapa = "libre"
+		juego._ruido_en = juego._t_libre
+		return
+	juego.puede_cosas["lampara"] = true
 	_empezar_busqueda()
 
 

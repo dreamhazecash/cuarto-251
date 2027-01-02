@@ -740,7 +740,11 @@ func _silla() -> void:
 ## Cuarto del radio y la tele vieja.
 func _cuarto_249() -> void:
 	caja("madera", Vector3(-5.40, 0.70, -7.5), Vector3(0.62, 0.05, 1.3))
-	caja("madera", Vector3(-5.42, 0.61, -7.5), Vector3(0.52, 0.13, 1.16))
+	# con un cajon al frente
+	caja("madera", Vector3(-5.67, 0.61, -7.5), Vector3(0.02, 0.13, 1.16))
+	for s: float in [-1.0, 1.0]:
+		caja("madera", Vector3(-5.42, 0.61, -7.5 + s * 0.57), Vector3(0.52, 0.13, 0.02))
+		caja("madera", Vector3(-5.17, 0.61, -7.5 + s * 0.42), Vector3(0.02, 0.13, 0.32))
 	for x: float in [-5.64, -5.18]:
 		for z: float in [-8.05, -6.95]:
 			caja("madera", Vector3(x, 0.34, z), Vector3(0.06, 0.68, 0.06))
@@ -843,14 +847,50 @@ func _cuarto_250() -> void:
 	hoja_der = _aparte("HojaDer", c + Vector3(-0.385, 0, 0.66), 0.0, hoja.call(-1.0))
 	hoja_izq.rotation.y = deg_to_rad(-62)
 	hoja_der.rotation.y = deg_to_rad(18)
-	# bultos tapados con sabanas
-	caja("madera", Vector3(1.95, 0.35, -11.95), Vector3(0.9, 0.7, 0.6))
-	caja("sabana", Vector3(1.95, 0.73, -11.95), Vector3(0.96, 0.07, 0.66))
-	caja("sabana", Vector3(1.95, 0.52, -11.62), Vector3(0.96, 0.42, 0.012))
-	choque(Vector3(1.95, 0.5, -11.95), Vector3(0.96, 1.0, 0.68))
+	# cajonera, con la sabana que la tapaba caida de un lado. Los cajones los pone Cuartos
+	var k := Vector3(1.95, 0, -12.06)
+	caja("madera", k + Vector3(0, 0.845, 0), Vector3(0.96, 0.035, 0.52))
+	caja("madera", k + Vector3(0, 0.42, -0.225), Vector3(0.90, 0.82, 0.02))
+	for s: float in [-0.44, 0.44]:
+		caja("madera", k + Vector3(s, 0.42, 0), Vector3(0.025, 0.84, 0.48))
+	for y: float in [0.075, 0.325, 0.575, 0.818]:
+		caja("madera", k + Vector3(0, y, 0), Vector3(0.87, 0.020, 0.46))
+	caja("madera", k + Vector3(0, 0.03, 0.20), Vector3(0.87, 0.06, 0.03))
+	_sabana_caida(k + Vector3(-0.485, 0.866, 0))
+	choque(k + Vector3(0, 0.45, 0), Vector3(0.98, 0.9, 0.52))
 	silla_250 = _aparte("Silla3", Vector3(4.35, 0, -8.36), PI, _silla)
 	_choque_silla = choque(Vector3(4.35, 0.45, -8.36), Vector3(0.44, 0.9, 0.44))
 	_lamina("retrato3", Vector3(2.4, 1.75, -8.095), PI, Vector2(0.48, 0.64))
+
+
+## Tela encimada en la orilla de un mueble: un pedazo arriba y lo demas colgando, con pliegues.
+func _sabana_caida(orilla: Vector3) -> void:
+	var punto := func(u: float, v: float) -> Vector3:
+		var z := lerpf(-0.24, 0.275, v)
+		if u < 0.45:  # arriba, arrugada
+			var f := 1.0 - u / 0.45
+			return orilla + Vector3(f * (0.40 + 0.06 * sin(v * 7.0 + 1.0)), 0.004 + 0.010 * absf(sin(u * 23.0 + v * 9.0)) * minf(1.0, f * 3.0), z * (1.0 - 0.10 * f * sin(v * 5.0)))
+		var c := (u - 0.45) / 0.55  # colgando
+		var pliegue := 0.5 + 0.5 * sin(v * 21.0 + 1.6 * sin(v * 5.0) + c * 1.3)
+		return orilla + Vector3(-0.006 - c * (0.012 + 0.050 * pliegue), -c * (0.50 + 0.07 * sin(v * 4.0 + 0.6)), z * (1.0 - 0.10 * c))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for i in 12:
+		for j in 24:
+			for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var uv := Vector2((i + q.x) / 12.0, (j + q.y) / 24.0)
+				st.set_uv(uv * Vector2(1.0, 0.6))
+				st.add_vertex(punto.call(uv.x, uv.y))
+	st.index()
+	st.generate_normals()
+	st.generate_tangents()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m: StandardMaterial3D = mats["sabana"].duplicate()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	add_child(mi)
 
 
 func _pasillo() -> void:

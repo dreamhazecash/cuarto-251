@@ -56,8 +56,12 @@ func tocables() -> Array:
 		l.append(["lavabo", Bano.LLAVE_LAVABO - Vector3(0, 0.14, -0.12), 0.18, 1.8])
 		if juego.bano._cortina != 1:
 			l.append(["agua", Bano.LLAVE_TINA, 0.20, 2.0])
-	if juego.etapa == "buscar_linterna" and c.oficina.visible and c.archivo_abierto[1]:
+	for i in c.gavetas.size():
+		l.append(["gaveta %d" % i, c.gavetas[i].nodo.to_global(Vector3(0.05, 0, 0)), 0.20, 2.2])
+	if juego.etapa == "buscar_linterna" and c.linterna_a_la_vista():
 		l.append(["linterna", c.linterna.global_position, 0.14, 2.1])
+	if c.llave.visible and con_luz and c.llave_a_la_vista():
+		l.append(["llave", c.llave.global_position, 0.13, 2.1])
 	if casa.antena.visible and con_luz:
 		l.append(["antena", casa.antena.to_global(Vector3(0, 0, -0.15)), 0.24, 2.4])
 	if not juego.radio_listo and not juego.evento:
@@ -74,13 +78,13 @@ func tocables() -> Array:
 	return l
 
 
-## La taza del bano: el deposito, la tapa y el asiento, cada uno por su lado. La llave esta en el deposito.
+## La taza del bano: el deposito, la tapa y el asiento, cada uno por su lado. A veces la llave esta en el deposito.
 func _taza(l: Array, con_luz: bool) -> void:
 	var c := casa.cuartos
 	var t := Cuartos.BISAGRA
 	if _tapa_mueve or _taza_mueve:
 		return
-	if _sin_tapa and c.llave.visible and con_luz:
+	if _sin_tapa and c.llave.visible and c.llave_en == "taza" and con_luz:
 		l.append(["llave", c.llave.global_position, 0.11, 1.8])
 	else:
 		l.append(["tapa", Cuartos.TAPA + Vector3(0, 0.03, 0.05), 0.20, 1.8])
@@ -198,6 +202,8 @@ func usar(que: String, punto: Vector3) -> void:
 		_cajon(int(que.trim_prefix("cajon ")))
 	elif que.begins_with("archivo "):
 		_archivo(int(que.trim_prefix("archivo ")))
+	elif que.begins_with("gaveta "):
+		_gaveta(int(que.trim_prefix("gaveta ")))
 	elif que.begins_with("escalon "):
 		juego.escalera._sienta_oso(int(que.trim_prefix("escalon ")))
 	else:
@@ -298,6 +304,12 @@ func _cajon(i: int) -> void:
 	c.mover_cajon(i)
 
 
+func _gaveta(i: int) -> void:
+	var c := casa.cuartos
+	juego.tocar("cajon", -6, c.gavetas[i].nodo.global_position, 3.0, 1.08 if i == 0 else 0.94)
+	c.mover_gaveta(i)
+
+
 func _archivo(i: int) -> void:
 	var c := casa.cuartos
 	juego.tocar("cajon", -4, c.archivos[i].global_position, 3.0, 0.86)
@@ -333,18 +345,25 @@ func _mueve_taza(cual: String) -> void:
 func _guarda_llave() -> void:
 	casa.cuartos.llave.visible = false
 	_en_bolsa = true
+	juego.puede_cosas["llave"] = true
 	juego.tocar("metal", -9, null, 3.0, 1.25)
 	controles.guarda("llave")
 	await juego.esperar(0.45)
 	juego.tocar("papel_suena", -17, null, 3.0, 0.72)
 	await juego.esperar(0.12)
 	juego.tocar("metal", -19, null, 3.0, 1.45)
-	juego.bano._bano_falta.erase("sangre")
+	var en_bano := casa.cuartos.llave_en == "taza"
+	if en_bano:
+		juego.bano._bano_falta.erase("sangre")
+	else:
+		juego.sala._borra_senal()
 	var toca := Bano._cae_espejo
 	Bano._cae_espejo = not Bano._cae_espejo
 	if not toca:
 		return
-	if juego.evento or juego.huyendo:
+	if not en_bano:
+		juego.bano._bano_falta.append("espejo")
+	elif juego.evento or juego.huyendo:
 		juego.bano._bano_falta.push_front("espejo")
 	else:
 		juego.bano._espejo()

@@ -240,6 +240,9 @@ func _azota_todo(falta: float, d: Desatado, callado := false) -> void:
 	for i in c.archivos.size():
 		c.archivo_abierto[i] = false
 		_azota(c.archivos[i], "position:z", -13.315, -12.915, OLA * i / 3.0, falta, callado)
+	for g in c.gavetas:
+		g.si = false
+		_azota(g.nodo, g.eje, g.cerrada, g.abierta, OLA * randf(), falta, callado)
 
 
 func _azota(n: Node3D, que: String, cerrado: float, abierto: float, espera: float, falta: float, callado: bool, k := "") -> void:
@@ -317,10 +320,11 @@ func _silla_sola() -> void:
 	var c := casa.cuartos
 	var donde := Cuartos.SILLA + Vector3(0, 0.6, 0)
 	c.poner_silla()
-	c.mecer(0.13)
-	var s := juego._sonido3("mecedora", donde, 1, 3.5)
+	c.mecer(0.21)
+	var s := juego._sonido3("mecedora", donde, -5, 3.5)
 	s.stream.loop = true
 	s.play()
+	c.suena_silla = s
 	var visto := 0.0
 	while visto < 1.0 or juego._dentro == "246" or (jugador.ve(donde, 0.45) and casa.puertas["246"].abierta and jugador.position.distance_to(donde) < 6.0):
 		await juego.cuadro()

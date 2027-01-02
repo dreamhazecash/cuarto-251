@@ -20,6 +20,3 @@ ah=voz('a, a, a.'); seg=ah[:int(.32*F)]; y=np.zeros(int(11*F))
 for s_,d,a,b_,v in((.2,2.6,300,205,.8),(3.5,2.1,335,190,1.),(6.3,3.6,285,150,.9)):
     q=mundo(seg,lambda x,f:np.interp(x,[0,.15,.5,1],[a*.9,a,a*.93,b_])*temblor(len(x),.03,5),[(.12,0.),(.45,d*.5),(.8,d*.5)],1.05,.42); q=norm(q)*np.interp(np.linspace(0,1,len(q)),[0,.12,.5,1],[0,1,.7,0]); pon(y,q*v,s_)
 guarda('lamento',sala(fil(fil(y,'lowpass',2300),'highpass',170),3.2,1900,.72,.05),.7)
-n=int(4.4*F); y=np.zeros(n)
-for q,f,a in((.15,300,1.),(1.25,410,.8),(2.35,295,1.),(3.45,405,.8)): pon(y,norm(cruje(.55,f,f*1.35,75))*a*.7,q); pon(y,golpe_madera(75,24,.3)*.35*a,q+.30)
-guarda('mecedora',sala(y,.9,2600,.3)[:n],.65); y=np.zeros(int(1.4*F)); pon(y,norm(cruje(.8,290,400,70)),0); guarda('mecedora_una',sala(y,1.6,1800,.5),.6)

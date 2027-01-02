@@ -18,7 +18,9 @@ var _silla_gira := 0.30
 var espejo: Node3D
 var vidrios: Node3D
 var sangre: Node3D
-var senal: MeshInstance3D  # la misma que sale en la tele. Va en la puerta del bano, apenas marcada
+var senal: MeshInstance3D  # la misma que sale en la tele. Va en el mueble donde esta la llave, apenas marcada
+var llave_en := "taza"     # taza, escritorio, archivero o cajonera
+var _llave_cajon := 0
 var chorro: Node3D          # el agua de la regadera
 var chorrito: Node3D        # la del lavabo
 var llaves_tina: Array[Node3D] = []
@@ -46,7 +48,10 @@ var tapa_taza: Node3D
 var tapa_tanque: MeshInstance3D
 var archivos: Array[Node3D] = []
 var archivo_abierto: Array[bool] = []
-var linterna: Node3D       # apagada, en el penultimo cajon
+var linterna: Node3D       # apagada, en un cajon de alguno de estos muebles
+var gavetas: Array[Dictionary] = []  # la de la mesa del radio y las tres de la cajonera: {nodo, eje, cerrada, abierta, si}
+var _linterna_en: Array = ["archivero", 1]
+static var _ultimo_cuarto := ""
 const RELOJ := Vector3(-5.60, 0, -4.35)
 
 
@@ -64,6 +69,8 @@ func _ready() -> void:
 	vacio = _cuarto(_vacio)
 	for c: Node3D in [bano, oficina, vacio]:
 		c.visible = false
+	_gavetas()
+	_sortea_linterna()
 
 
 ## Cada cuarto cuelga de su nodo: con la puerta cerrada no se dibuja.
@@ -284,10 +291,8 @@ func _bano(n: Node3D) -> void:
 	ms.roughness = 0.9
 	ms.render_priority = 2
 	senal.material_override = ms
-	senal.position = Vector3(0.71, 1.38, -0.0385)  # en un tablero, del lado del pasillo
-	senal.rotation = Vector3(0, PI, 0.06)
 	senal.visible = false
-	casa.puertas["247"].nodo.add_child(senal)
+	n.add_child(senal)
 	_chorro(n)
 	_vidrios(n)
 
@@ -572,7 +577,7 @@ func _caratula(n: Node3D, pos: Vector3, radio: float) -> void:
 	n.add_child(mi)
 
 
-## De abajo hacia arriba. La lampara esta en el penultimo de arriba a abajo.
+## De abajo hacia arriba.
 func _archivero(n: Node3D, a: Vector3) -> void:
 	for s: float in [-1.0, 1.0]:
 		casa.caja("fierro", a + Vector3(s * 0.221, 0.66, 0), Vector3(0.018, 1.32, 0.56))
@@ -601,13 +606,179 @@ func _archivero(n: Node3D, a: Vector3) -> void:
 		g.position = a + Vector3(0, 0.175 + i * 0.322, 0.285)
 		archivos.append(g)
 		archivo_abierto.append(false)
-	# apagada: nada dice en cual esta
-	linterna = Node3D.new()
-	archivos[1].add_child(linterna)
-	linterna.position = Vector3(0.0, -0.040, -0.36)
-	linterna.rotation = Vector3(0.02, PI / 2 + 0.35, 0)
-	linterna.scale = Vector3.ONE * 1.35
-	casa.armar_linterna(linterna).emission_energy_multiplier = 0.0
+
+
+## El cajon de la mesa del radio (0) y los de la cajonera, de arriba a abajo (1, 2 y 3).
+func _gavetas() -> void:
+	_gaveta(Vector3(-5.17, 0.607, -7.5), 0.0, Vector3(0.44, 0.110, 0.50), "position:x", 0.30)
+	for y: float in [0.697, 0.450, 0.200]:
+		_gaveta(Vector3(1.95, y, -11.83), -PI / 2, Vector3(0.42, 0.222, 0.84), "position:z", 0.30)
+	# lo que quedo adentro
+	_papel(gavetas[0].nodo, Vector3(-0.20, -0.036, 0.06), 0.25)
+	_papel(gavetas[1].nodo, Vector3(-0.20, -0.084, -0.16), 0.5)
+	_papel(gavetas[3].nodo, Vector3(-0.22, -0.084, 0.18), -0.3)
+
+
+## tam: fondo, alto y ancho. El frente mira hacia +X antes de girar.
+func _gaveta(pos: Vector3, giro: float, tam: Vector3, eje: String, sale: float) -> void:
+	var g := casa._aparte("Gaveta%d" % gavetas.size(), pos, giro, func() -> void:
+		var abajo := -tam.y * 0.5 + 0.018
+		casa.caja("madera", Vector3.ZERO, Vector3(0.024, tam.y, tam.z))
+		casa.caja("madera", Vector3(0.011, 0, 0), Vector3(0.012, tam.y - 0.05, tam.z - 0.06))
+		for s: float in ([-0.26, 0.26] if tam.z > 0.6 else [0.0]):
+			casa.caja("jaladera", Vector3(0.019, 0, s), Vector3(0.006, 0.042, 0.042))
+			casa.caja("jaladera", Vector3(0.034, 0, s), Vector3(0.030, 0.016, 0.016))
+			casa.caja("jaladera", Vector3(0.054, 0, s), Vector3(0.016, 0.032, 0.032))
+		casa.caja("tabla", Vector3(-tam.x * 0.5, abajo, 0), Vector3(tam.x, 0.010, tam.z - 0.04))
+		var alto := tam.y - 0.045
+		for s: float in [-1.0, 1.0]:
+			casa.caja("tabla", Vector3(-tam.x * 0.5, abajo + alto * 0.5, s * (tam.z * 0.5 - 0.022)), Vector3(tam.x, alto, 0.012))
+		casa.caja("tabla", Vector3(-tam.x, abajo + alto * 0.5, 0), Vector3(0.012, alto, tam.z - 0.04)))
+	var c := pos.x if eje == "position:x" else pos.z
+	gavetas.append({nodo = g, eje = eje, cerrada = c, abierta = c + sale, si = false})
+
+
+func _papel(g: Node3D, pos: Vector3, giro: float) -> void:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.21, 0.004, 0.28)
+	m.mesh = b
+	m.material_override = casa.mats["papelito"]
+	m.position = pos
+	m.rotation.y = giro
+	g.add_child(m)
+
+
+func mover_gaveta(i: int) -> void:
+	var g := gavetas[i]
+	g.si = not g.si
+	create_tween().set_trans(Tween.TRANS_SINE).tween_property(g.nodo, g.eje, g.abierta if g.si else g.cerrada, 0.55)
+
+
+## Cada partida la lampara sale en otro cuarto: el 249, la oficina o el del armario. Nunca dos veces seguidas en el mismo.
+func _sortea_linterna(menos := "") -> void:
+	var l := ["249", "245", "250"]
+	l.erase(_ultimo_cuarto)
+	l.erase(menos)
+	_ultimo_cuarto = l.pick_random()
+	pon_linterna({"249": "radio", "245": ["archivero", "escritorio"].pick_random(), "250": "cajonera"}[_ultimo_cuarto])
+
+
+## Apagada: nada dice en cual esta.
+func pon_linterna(donde: String) -> void:
+	if linterna == null:
+		linterna = Node3D.new()
+		linterna.scale = Vector3.ONE * 1.35
+		casa.armar_linterna(linterna).emission_energy_multiplier = 0.0
+	elif linterna.get_parent():
+		linterna.get_parent().remove_child(linterna)
+	var l: Array = {
+		"archivero": [1, Vector3(0.0, -0.040, -0.36), PI / 2 + 0.35],
+		"escritorio": [4, Vector3(-0.24, -0.035, 0.02), 0.35],
+		"radio": [0, Vector3(-0.21, -0.001, 0.02), 0.30],
+		"cajonera": [2, Vector3(-0.22, -0.053, 0.10), 0.45],
+	}[donde]
+	_linterna_en = [donde, l[0]]
+	var en: Node3D = archivos[l[0]] if donde == "archivero" else (cajones[l[0]] if donde == "escritorio" else gavetas[l[0]].nodo)
+	en.add_child(linterna)
+	linterna.position = l[1]
+	linterna.rotation = Vector3(0.02, l[2], 0)
+
+
+## Cada partida la llave sale en otro lado, nunca en el cuarto donde estaba la lampara. El signo va en el mismo mueble.
+func sortea_llave() -> void:
+	var l := ["247", "245", "250"]
+	l.erase(_ultimo_cuarto)
+	pon_llave({"247": "taza", "245": ["archivero", "escritorio"].pick_random(), "250": "cajonera"}[l.pick_random()])
+
+
+## cual: el cajon. Si no se dice, le toca uno al azar. Nada mas donde Luka alcanza a ver adentro.
+func pon_llave(donde: String, cual := -1) -> void:
+	llave_en = donde
+	for n: Node3D in [llave, senal]:
+		n.get_parent().remove_child(n)
+	var tinta: StandardMaterial3D = senal.material_override
+	tinta.albedo_color = Color(0.72, 0.50, 0.34, 0.23)
+	match donde:
+		"taza":
+			# en el azulejo, arriba del deposito
+			bano.add_child(llave)
+			llave.position = Vector3(4.00, 0.744, -7.772)
+			llave.rotation = Vector3(-0.35, PI / 2, 0)
+			bano.add_child(senal)
+			_raya(Vector3(4.02, 1.20, -7.847), Vector3(0, 0, 0.06), 1.0)
+			tinta.albedo_color = Color(0.16, 0.08, 0.05, 0.27)
+		"escritorio":
+			var i: int = cual if cual >= 0 else [0, 1, 3, 5].pick_random()
+			_llave_cajon = i
+			cajon_abierto[i] = false
+			cajones[i].position.x = 0.36
+			_acuesta_llave(cajones[i], Vector3(-0.28, -0.058, -0.04))
+			_raya(Vector3(0.0195, 0.0, 0.168), Vector3(0, PI / 2, 0.06), 0.62)
+			tinta.albedo_color.a = 0.30
+		"archivero":
+			var i: int = cual if cual >= 0 else 1
+			_llave_cajon = i
+			archivo_abierto[i] = false
+			archivos[i].position.z = -13.315
+			_acuesta_llave(archivos[i], Vector3(-0.09, -0.062, -0.27))
+			_raya(Vector3(0.0, -0.068, 0.0145), Vector3(0, 0, 0.06), 0.60)
+		"cajonera":
+			var i: int = cual if cual >= 0 else [2, 3].pick_random()
+			_llave_cajon = i
+			gavetas[i].si = false
+			gavetas[i].nodo.set_indexed(gavetas[i].eje, gavetas[i].cerrada)
+			_acuesta_llave(gavetas[i].nodo, Vector3(-0.27, -0.076, -0.10))
+			_raya(Vector3(0.0185, 0.0, 0.0), Vector3(0, PI / 2, 0.06), 0.80)
+
+
+func _acuesta_llave(en: Node3D, p: Vector3) -> void:
+	en.add_child(llave)
+	llave.position = p
+	llave.rotation = Vector3(0, 0.7, PI / 2)
+	en.add_child(senal)
+
+
+func _raya(p: Vector3, giro: Vector3, tam: float) -> void:
+	senal.position = p
+	senal.rotation = giro
+	senal.scale = Vector3.ONE * tam
+
+
+## La del deposito la cuida manos.gd; las demas, con abrir su cajon.
+func llave_a_la_vista() -> bool:
+	match llave_en:
+		"escritorio":
+			return oficina.visible and cajon_abierto[_llave_cajon]
+		"archivero":
+			return oficina.visible and archivo_abierto[_llave_cajon]
+		"cajonera":
+			return gavetas[_llave_cajon].si
+	return false
+
+
+## De golpe, con la pantalla en negro: que no se note donde la guardaron.
+func cierra_cajones() -> void:
+	for i in cajones.size():
+		cajon_abierto[i] = false
+		cajones[i].position.x = 0.36
+	for i in archivos.size():
+		archivo_abierto[i] = false
+		archivos[i].position.z = -13.315
+	for g in gavetas:
+		g.si = false
+		g.nodo.set_indexed(g.eje, g.cerrada)
+
+
+## Ya abrio el cajon donde esta.
+func linterna_a_la_vista() -> bool:
+	var i: int = _linterna_en[1]
+	match _linterna_en[0]:
+		"archivero":
+			return oficina.visible and archivo_abierto[i]
+		"escritorio":
+			return oficina.visible and cajon_abierto[i]
+	return gavetas[i].si
 
 
 func mover_archivo(i: int) -> void:
@@ -848,8 +1019,15 @@ func callar_reloj() -> void:
 	reloj.anda = false
 
 
+## Cuando se voltea, en segundos de su sonido. Entre una y otra va de un lado al otro, que es cuando truena.
+## Las da herramientas/freesound_sonidos.py
+const VUELTAS := [0.0, 1.89, 3.61, 5.71, 7.28, 9.32, 10.94, 12.78, 14.03]
+var suena_silla: AudioStreamPlayer3D
+
+
 ## Se mece sola, o se queda quieta.
 func mecer(cuanto: float, tarda := 0.4) -> void:
+	_t = 0.0
 	mecedora.visible = true
 	_choque_silla.set_deferred("disabled", false)
 	create_tween().tween_property(self, "_vaiven", cuanto, tarda)
@@ -872,7 +1050,14 @@ func _process(dt: float) -> void:
 	if not mecedora.visible:
 		return
 	_t += dt
-	var a := _vaiven * sin(_t * TAU / 2.2)
+	# va con su sonido: si se separan, manda el sonido
+	if is_instance_valid(suena_silla) and suena_silla.playing and absf(suena_silla.get_playback_position() - fmod(_t, VUELTAS[-1])) > 0.15:
+		_t = suena_silla.get_playback_position()
+	var s := fmod(_t, VUELTAS[-1])
+	var i := 0
+	while i < VUELTAS.size() - 2 and s >= VUELTAS[i + 1]:
+		i += 1
+	var a := _vaiven * cos(PI * inverse_lerp(VUELTAS[i], VUELTAS[i + 1], s)) * (1.0 if i % 2 == 0 else -1.0)
 	var base := Basis(Vector3.UP, _silla_gira)
 	var giro := Basis(Vector3.RIGHT, a)
 	var c := Vector3(0, 1.1, 0)

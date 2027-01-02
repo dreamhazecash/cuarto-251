@@ -6,6 +6,7 @@ static var idioma := "es"        # por ahora solo cambia el letrero
 var _idiomas := {}
 var _t_titulo: Tween
 var _menu: Instrucciones
+var _aviso: Aviso
 var _logo: Hefe
 var _mudo := false
 var _otra_vez := false
@@ -73,6 +74,12 @@ func _hefe() -> void:
 			await get_tree().process_frame
 			t += get_process_delta_time()
 		await _pon_logo()
+	juego.etapa = "aviso"
+	_aviso = Aviso.new()
+	juego._capa.add_child(_aviso)
+	await _aviso.termino
+	_aviso.queue_free()
+	_aviso = null
 	juego.etapa = "titulo"
 	_titulo()
 
@@ -120,6 +127,9 @@ func _toque(donde: Vector2) -> void:
 		_logo.saltar(_mudo)
 		_otra_vez = _otra_vez or _mudo
 		_mudo = false
+	elif juego.etapa == "aviso" and _aviso:
+		if _aviso.toca(donde) != "":
+			juego.tocar("clic", -6)
 	elif juego.etapa == "fin":
 		juego.etapa = "recarga"
 		get_tree().reload_current_scene()

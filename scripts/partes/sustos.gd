@@ -17,6 +17,8 @@ var _buscas := 0         # cuantas veces mas lo van a buscar, ademas de las de l
 var _sustos := 0         # cuantos van
 var _otro_cuarto := true # ya fue a otro cuarto desde el ultimo
 var _cuarto_susto := ""
+var _t_llave := 0.0      # cuanto lleva buscando la llave
+var _toca_llave := 120.0
 var _t_nota := 0.0       # cuanto lleva sin resolver el acertijo
 var _ayuda_en := AYUDA
 var _jalones := 0
@@ -101,6 +103,20 @@ func _ayuda(dt: float) -> void:
 		juego.tocar("cama_truena", 6, Vector3(3.7, 0.5, -3.2), 7.0)
 
 
+## Ya vio la tele y no encuentra la llave: a los 2 minutos tocan desde ese cuarto. No le dice el lugar, nada mas para donde.
+func _ayuda_llave(dt: float) -> void:
+	var c := casa.cuartos
+	if not juego.sala._senal or not c.llave.visible:
+		return
+	_t_llave += dt
+	if _t_llave < _toca_llave or not _callado():
+		return
+	_toca_llave = _t_llave + 75.0
+	juego._ruido_en = juego._t_libre
+	var p := c.senal.global_position
+	juego.tocar(["toca1", "toca2", "toca3"].pick_random(), 4, Vector3(p.x, 1.1, p.z), 7.0)
+
+
 ## Una sola vez por partida. Primero truena una tabla al fondo del pasillo, para que voltee,
 ## y no cruza hasta que Luka este viendo y alumbrando hacia alla.
 func _espera_ente(dt: float) -> void:
@@ -153,7 +169,7 @@ func _cruza_ente() -> void:
 	await e.cruza(Vector3(-1.75, 0, -11.35), Vector3(1.95, 0, -10.15), 0.55)
 	casa.tira_silla()
 	await juego.esperar(0.5)
-	juego.tocar("silla_cae", 6, casa.silla_250.global_position, 7.0)
+	juego.tocar("silla_cae", 2, casa.silla_250.global_position, 7.0)
 	jugador.susto = 0.6
 	create_tween().tween_property(jugador, "susto", 0.0, 1.2)
 	juego._miedo_meta = 0.6

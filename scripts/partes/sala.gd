@@ -8,7 +8,7 @@ var _tocando := false
 var _t_aguja: Tween
 var _tele := 0  # 0 falta, 1 pura estatica, 2 ya la vio
 var _s_tele: AudioStreamPlayer3D
-var _senal := false            # ya salio en la tele, y en la puerta del bano
+var _senal := false            # ya salio en la tele, y en el mueble de la llave
 
 
 ## Pista: mientras Luka toca el radio, la senal casi entra. Le falta algo.
@@ -24,7 +24,7 @@ func _tocar_radio() -> void:
 		_aguja(x, 0.16)
 		await juego.esperar(0.30)
 	juego.estatica.volume_db = estaba
-	casa.radio_prendido(0.30 if juego.etapa == "libre" else 0.0)  # sin lampara todavia esta apagado
+	casa.radio_prendido(0.30 if juego.puede_cosas.has("lampara") else 0.0)  # sin lampara todavia esta apagado
 	_aguja(0.074, 0.45)  # y se le va
 	await juego.esperar(0.8)
 	_tocando = false
@@ -129,18 +129,31 @@ func _cinta(m: ShaderMaterial) -> bool:
 	return true
 
 
-## En la puerta del bano queda la misma senal. Adentro, la llave en el deposito, y la tina con sangre.
+## La misma senal queda en el mueble donde esta la llave. Si toco en el bano, ademas la tina tiene sangre.
 func _pon_senal() -> void:
 	if _senal:
 		return
 	_senal = true
 	var c := casa.cuartos
+	c.sortea_llave()
 	c.senal.visible = true
 	c.llave.visible = true
+	if c.llave_en != "taza":
+		if not juego.bano._bano_falta.has("sangre"):
+			juego.bano._bano_falta.append("sangre")
+		return
 	c.sangre.visible = true
 	if juego.bano._cortina == 1:
 		juego.bano._cortina = 0
 		c.cortina.scale.z = 1.0
+
+
+## Ya tiene la llave: en cuanto se aleja y deja de verla, la marca ya no esta.
+func _borra_senal() -> void:
+	var s := casa.cuartos.senal
+	while jugador.position.distance_to(s.global_position) < 2.6 or jugador.ve(s.global_position, 0.45):
+		await juego.cuadro()
+	s.visible = false
 
 
 ## Se queda todo callado y oscuro. La luz del pasillo se muere, y alguien viene.

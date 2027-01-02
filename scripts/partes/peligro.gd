@@ -10,6 +10,7 @@ var _fase := ""          # del peligro: "", lejos, cerca, quejidos
 var _atrapado := 0
 var _mareo_meta := 0.0
 var _parpado := 0.0
+var _escondida := false  # le acaban de quitar la lampara
 var _quejas: Array = []
 var _arrastre: AudioStreamPlayer3D
 var _lamp_antes := 1.0
@@ -221,10 +222,35 @@ func _lo_atrapan() -> void:
 		return
 	juego.falla = false
 	jugador.parpadeo = 1.0
+	if jugador.tiene_linterna and not juego.puede_cosas.has("llave"):
+		_le_quitan_la_lampara()
 	if _atrapado == 1:
 		await _despierta_cama()
 	else:
 		await _despierta_ropero()
+
+
+## Si todavia no ha encontrado la llave, se la esconden en otro cuarto. A buscarla otra vez.
+func _le_quitan_la_lampara() -> void:
+	var c := casa.cuartos
+	jugador.tiene_linterna = false
+	jugador._saca = 0.0
+	controles.hay_linterna = false
+	c.cierra_cajones()
+	# la segunda vez despierta en el 250: ahi no puede estar
+	c._sortea_linterna("250" if _atrapado == 2 else "")
+	c.linterna.visible = true
+	juego.etapa = "buscar_linterna"
+	_escondida = true
+
+
+## Ya despierto, se oye a lo lejos como cierran el cajon donde la dejaron.
+func _cierran_el_cajon() -> void:
+	if not _escondida:
+		return
+	_escondida = false
+	await juego.esperar(1.5)
+	juego.tocar("cajon", 2, casa.cuartos.linterna.global_position, 9.0, 0.90)
 
 
 ## Se le doblan las rodillas y cae de lado. Alcanza a oir que algo llega junto a el.
@@ -281,6 +307,7 @@ func _despierta_cama() -> void:
 	juego._dentro = ""
 	await juego.fundir(0.0, 3.0)
 	juego.tocar("suspiro", -4)
+	_cierran_el_cajon()
 	j.activo = true
 	await juego.esperar(4.0)
 	j.activo = false
@@ -327,6 +354,7 @@ func _despierta_ropero() -> void:
 	juego._dentro = ""
 	await juego.fundir(0.0, 2.5)
 	juego.tocar("respira_luka", -6)
+	_cierran_el_cajon()
 	juego.escondites._metido = true
 	juego.escondites._t_empuja = 0.0
 	j.activo = true

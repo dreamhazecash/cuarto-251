@@ -203,6 +203,7 @@ func _process(dt: float) -> void:
 		bano._cerca_cortina(dt)
 		vacio._espera_reloj(dt)
 		sustos._ayuda(dt)
+		sustos._ayuda_llave(dt)
 		escalera._espera_arriba(dt)
 	if escondites._metido and not controles.nota:
 		# empujar la palanca tambien sirve para salir
@@ -266,7 +267,10 @@ func _brillos() -> void:
 
 ## La llave no brilla mientras este tapada.
 func _se_agarra(n: Node3D) -> bool:
-	return n != casa.cuartos.llave or (manos._sin_tapa and not manos._tapa_mueve)
+	var c := casa.cuartos
+	if n != c.llave:
+		return true
+	return manos._sin_tapa and not manos._tapa_mueve if c.llave_en == "taza" else c.llave_a_la_vista()
 
 
 ## En celulares, si va lento baja un poco la nitidez para que no se trabe.
@@ -287,11 +291,11 @@ func _cuidar_velocidad(dt: float) -> void:
 
 func _revisar() -> void:
 	var p := jugador.position
-	if _era_251 and etapa not in ["hefe", "titulo", "intro", "inicio", "corre"] and not jugador.ve(Vector3(-0.98, 1.1, -2.0), 0.35):
+	if _era_251 and etapa not in ["hefe", "aviso", "titulo", "intro", "inicio", "corre"] and not jugador.ve(Vector3(-0.98, 1.1, -2.0), 0.35):
 		# deja de verla y ya no es el 251
 		_era_251 = false
 		casa.numero_puerta(casa.puerta_251, "246")
-	if etapa in ["hefe", "titulo", "intro", "corre"]:
+	if etapa in ["hefe", "aviso", "titulo", "intro", "corre"]:
 		return
 	# las puertas solo estorban cuando ya no le pegan a Luka
 	for k: String in casa.puertas:
